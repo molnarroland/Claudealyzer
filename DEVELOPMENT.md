@@ -84,6 +84,24 @@ wails3 build GOOS=linux ARCH=arm64
 
 Cross-arch Linux images run emulated (Rosetta/QEMU) and are slower.
 
+### Release files
+
+On macOS, with Docker running and the `wails-cross-amd64` image built (`wails3 task common:setup:docker ARCH=amd64`):
+
+```sh
+wails3 task release
+```
+
+This builds the files listed under *Downloads* in `.github/release-notes/`, into `bin/release/`:
+
+| File | Contents |
+|---|---|
+| `claudealyzer-macos-arm64.zip` | `Claudealyzer.app`, Apple Silicon, ad-hoc signed |
+| `claudealyzer-macos-amd64.zip` | `Claudealyzer.app`, Intel, ad-hoc signed |
+| `claudealyzer-windows-amd64.zip` | `claudealyzer.exe` |
+| `claudealyzer-linux-amd64` | the Linux binary, built in Docker |
+| `SHA256SUMS.txt` | checksums of the files above |
+
 ## Tests
 
 ```sh

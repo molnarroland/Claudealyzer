@@ -236,9 +236,10 @@ Download the build for your platform from the [Releases](../../releases) page:
 
 | Platform | File |
 |---|---|
-| macOS (Apple Silicon + Intel) | `claudealyzer-universal.zip` → `Claudealyzer.app` |
-| Windows | `claudealyzer.exe.zip` or the NSIS installer |
-| Linux | AppImage, `.deb` or `.rpm` |
+| macOS, Apple Silicon | `claudealyzer-macos-arm64.zip` → `Claudealyzer.app` |
+| macOS, Intel | `claudealyzer-macos-amd64.zip` → `Claudealyzer.app` |
+| Windows x64 | `claudealyzer-windows-amd64.zip` → `claudealyzer.exe` |
+| Linux x64 | `claudealyzer-linux-amd64` (needs WebKitGTK 4.1) |
 
 > **macOS:** the app is ad-hoc signed, not notarized. On first launch right-click the app and choose
 > **Open**, or run `xattr -dr com.apple.quarantine /Applications/Claudealyzer.app`.

@@ -3,6 +3,7 @@ version: '3'
 vars:
   APP_NAME: "claudealyzer"
   BIN_DIR: "bin"
+  RELEASE_DIR: "bin/release"
   PACKAGE_MANAGER: '{{.PACKAGE_MANAGER | default "npm"}}'
   VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
   # Target OS for build/package/run. Defaults to the host OS, and is overridden
@@ -58,6 +59,72 @@ tasks:
     summary: Runs the application in development mode
     cmds:
       - wails3 dev -config ./build/config.yml -port {{.VITE_PORT}}
+
+  # ---------- release ----------
+  # The files listed under "Downloads" in .github/release-notes/v<version>.md, in bin/release/:
+  #   claudealyzer-macos-arm64.zip   (Claudealyzer.app, Apple Silicon, ad-hoc signed)
+  #   claudealyzer-macos-amd64.zip   (Claudealyzer.app, Intel, ad-hoc signed)
+  #   claudealyzer-windows-amd64.zip (claudealyzer.exe)
+  #   claudealyzer-linux-amd64       (binary, built in the wails-cross-amd64 Docker image)
+  # plus SHA256SUMS.txt. Run on macOS: wails3 task release
+  release:
+    summary: Builds the macOS, Windows and Linux release files into bin/release
+    preconditions:
+      - sh: '[ "{{OS}}" = "darwin" ]'
+        msg: "The release task runs on macOS: the .app bundles are built and signed natively."
+      - sh: docker info > /dev/null 2>&1
+        msg: "Docker is required for the Linux build. Start Docker Desktop."
+      - sh: docker image inspect wails-cross-amd64 > /dev/null 2>&1
+        msg: "Docker image 'wails-cross-amd64' not found. Build it once: wails3 task common:setup:docker ARCH=amd64"
+    cmds:
+      - rm -rf "{{.RELEASE_DIR}}"
+      - mkdir -p "{{.RELEASE_DIR}}"
+      - task: release:macos
+        vars: { ARCH: arm64 }
+      - task: release:macos
+        vars: { ARCH: amd64 }
+      - task: release:windows
+      - task: release:linux
+      - cd "{{.RELEASE_DIR}}" && shasum -a 256 claudealyzer-* > SHA256SUMS.txt
+      - echo "Claudealyzer {{.VERSION}} release files:" && ls -lh "{{.RELEASE_DIR}}"
+    vars:
+      VERSION:
+        sh: grep -m1 '^  version:' build/config.yml | sed -E 's/.*"([^"]+)".*/\1/'
+
+  release:macos:
+    summary: Packages one macOS architecture as a zipped Claudealyzer.app
+    internal: true
+    requires:
+      vars: [ARCH]
+    cmds:
+      - task: darwin:package:arch
+        vars: { ARCH: '{{.ARCH}}' }
+      - rm -rf "{{.STAGE}}" && mkdir -p "{{.STAGE}}"
+      # ditto keeps the bundle's signature and extended attributes intact; zip would not.
+      - ditto "{{.BIN_DIR}}/{{.APP_NAME}}-{{.ARCH}}.app" "{{.STAGE}}/Claudealyzer.app"
+      - ditto -c -k --keepParent "{{.STAGE}}/Claudealyzer.app" "{{.RELEASE_DIR}}/{{.APP_NAME}}-macos-{{.ARCH}}.zip"
+      - rm -rf "{{.STAGE}}"
+    vars:
+      STAGE: '{{.BIN_DIR}}/stage-macos-{{.ARCH}}'
+
+  release:windows:
+    summary: Builds the Windows x64 executable and zips it
+    internal: true
+    cmds:
+      - task: windows:build
+        vars: { ARCH: amd64 }
+      # -X leaves out macOS extra attributes (no __MACOSX entries in the zip).
+      - zip -j -X -q "{{.RELEASE_DIR}}/{{.APP_NAME}}-windows-amd64.zip" "{{.BIN_DIR}}/{{.APP_NAME}}.exe"
+
+  release:linux:
+    summary: Builds the Linux x64 binary in Docker
+    internal: true
+    cmds:
+      - task: linux:build
+        vars:
+          ARCH: amd64
+          OUTPUT: '{{.RELEASE_DIR}}/{{.APP_NAME}}-linux-amd64'
+      - chmod +x "{{.RELEASE_DIR}}/{{.APP_NAME}}-linux-amd64"
 
   install:msix:tools:
     summary: Installs tools required for Windows MSIX packaging
