@@ -10,11 +10,11 @@
         <key>CFBundleIdentifier</key>
             <string>dev.claudealyzer.app</string>
         <key>CFBundleVersion</key>
-            <string>0.2.0</string>
+            <string>0.3.0</string>
         <key>CFBundleGetInfoString</key>
-            <string>Claudealyzer 0.2.0, © 2026 Roland Molnár</string>
+            <string>Claudealyzer 0.3.0, © 2026 Roland Molnár</string>
         <key>CFBundleShortVersionString</key>
-            <string>0.2.0</string>
+            <string>0.3.0</string>
         <key>CFBundleIconFile</key>
             <string>icons</string>
         <key>CFBundleIconName</key>

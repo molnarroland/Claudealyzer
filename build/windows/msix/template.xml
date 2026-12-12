@@ -17,7 +17,7 @@
         PackageDisplayName="Claudealyzer"
         PublisherName="CN=Claudealyzer"
         PublisherDisplayName="Claudealyzer"
-        Version="0.2.0.0"
+        Version="0.3.0.0"
         PackageDescription="Local, read-only analyzer for coding-agent token usage, time and cost">
         <Capabilities>
             <Capability Name="runFullTrust" />

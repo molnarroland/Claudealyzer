@@ -13,9 +13,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.2.0-dev</string>
+    <string>0.3.0-dev</string>
     <key>CFBundleVersion</key>
-    <string>0.2.0</string>
+    <string>0.3.0</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>MinimumOSVersion</key>
@@ -55,7 +55,7 @@
     
     
     <key>CFBundleGetInfoString</key>
-    <string>Claudealyzer 0.2.0, © 2026 Roland Molnár</string>
+    <string>Claudealyzer 0.3.0, © 2026 Roland Molnár</string>
     
 </dict>
 </plist>

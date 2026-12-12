@@ -7,11 +7,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-12
+
+### Added
+
+- **Advisor support** (Claude Code): when a prompt asks a second model for advice, the call is shown as a step with the
+  advisor's model, tokens, cost and advice (when the transcript has it in readable form). Prompts that ran on more than
+  one model list them, and the usage panel splits cost per model for a turn and a subagent too. The session analysis,
+  cost explanation, CSV and Markdown exports include the advisor's share.
+- New insight rule **Expensive advisor**, with an editable threshold (40% of the session's cost).
+- The sidebar and the usage panel can be resized; the sidebar can be hidden (<kbd>⌘⌥S</kbd>).
+
 ### Changed
+
+- **New layout.** The sidebar is search, a short Library of views across projects, and the project tree. A project opens
+  its dashboard and a session opens its chat, with Chat, Analysis and Cost as a switch in the toolbar. There is one toolbar
+  instead of two, and the filters moved to a bar that can be hidden (<kbd>⌘⌥F</kbd>).
+- Overview, Calendar and Insight trends share one All projects / This project choice. Overview now starts with all projects.
 
 - Spartan Native updated to 0.2.2 (the Wails host adapter stays at 0.2.1, its latest version). Error text uses the new
   danger text color, which is easier to read in dark mode.
 - Dependencies updated, including Angular 22.3, Spartan NG 1.11, ng-icons 36 and SQLite 1.64.
+
+### Fixed
+
+- Sessions that used an advisor were priced too low, because the advisor's tokens were left out, and their peak context was
+  up to twice too high. History is read again once on first start to correct this.
 
 ## [0.2.0] - 2026-11-22
 
@@ -75,7 +96,8 @@ First public release.
 - Session list selection highlight and row overlap.
 - Output preview rendering as an ellipse on pill-radius skins.
 
-[Unreleased]: https://github.com/molnarroland/Claudealyzer/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/molnarroland/Claudealyzer/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/molnarroland/Claudealyzer/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/molnarroland/Claudealyzer/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/molnarroland/Claudealyzer/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/molnarroland/Claudealyzer/releases/tag/v0.1.0
