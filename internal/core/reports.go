@@ -260,6 +260,7 @@ type Analysis struct {
 	PeakTurn      int               `json:"peakTurn"`
 	SubagentUSD   float64           `json:"subagentUSD"`
 	SubagentShare float64           `json:"subagentShare"`
+	Advisor       model.Usage       `json:"advisor"` // the advisor's part of Usage
 	ContextLimit  int64             `json:"contextLimit"`
 	Turns         []TurnBar         `json:"turns"`
 	Time          []TimeBucket      `json:"time"`
@@ -280,10 +281,16 @@ func (c *Core) Analysis(sourceID, sessionID, subID string) (*Analysis, error) {
 		for _, x := range s.Subagents {
 			if x.ID == subID {
 				a.Title, a.Usage, a.Model = x.Description, x.Usage, x.Model
+				for _, cl := range x.Calls {
+					if cl.Role == model.RoleAdvisor {
+						a.Advisor.Add(cl.Usage)
+					}
+				}
 			}
 		}
 	} else {
 		a.Usage = s.Usage
+		a.Advisor = s.AdvisorUsage
 		a.SubagentUSD = s.SubagentUsage.CostUSD
 		if s.Usage.CostUSD > 0 {
 			a.SubagentShare = s.SubagentUsage.CostUSD / s.Usage.CostUSD
@@ -313,6 +320,8 @@ func (c *Core) Analysis(sourceID, sessionID, subID string) (*Analysis, error) {
 			case st.Kind == model.StepAgent:
 				buckets["Subagents"] += d
 				continue
+			case st.Kind == model.StepAdvisor:
+				buckets["Advisor"] += d
 			case st.Category == "test":
 				buckets["Tests"] += d
 			case st.Category == "build":
@@ -583,6 +592,7 @@ type CostReport struct {
 	Reported     *float64      `json:"reported"`
 	RateLimitPct *float64      `json:"rateLimitPct"`
 	Unpriced     int64         `json:"unpriced"`
+	Advisor      model.Usage   `json:"advisor"` // the advisor's part of List
 }
 
 func (c *Core) CostReport(sourceID, sessionID string, factor float64) (*CostReport, error) {
@@ -593,7 +603,7 @@ func (c *Core) CostReport(sourceID, sessionID string, factor float64) (*CostRepo
 	src, _ := c.source(sourceID)
 	u := s.Usage
 	r := &CostReport{Title: s.Title, Agent: s.Agent, Model: s.MainModel, SourceName: src.Name, Billing: src.Billing, List: u.CostUSD,
-		Calls: u.Calls, TotalContext: u.Context(), Reported: s.ReportedCost, RateLimitPct: s.RateLimitPct, Unpriced: u.UnpricedTokens}
+		Calls: u.Calls, TotalContext: u.Context(), Reported: s.ReportedCost, RateLimitPct: s.RateLimitPct, Unpriced: u.UnpricedTokens, Advisor: s.AdvisorUsage}
 	r.Effective = c.effective(sourceID, u.CostUSD, s.StartedAt)
 	if u.Calls > 0 {
 		r.AvgContext = u.Context() / int64(u.Calls)

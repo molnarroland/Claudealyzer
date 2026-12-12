@@ -62,9 +62,13 @@ pre.out { margin: 0; background: var(--muted); border-radius: var(--sn-radius-su
 /* Mac look: the sidebar's top strip moves the window (the title bar only covers the content). */
 .window-strip { --wails-draggable: drag; app-region: drag; }
 .window-strip sn-window-controls { --wails-draggable: no-drag; app-region: no-drag; }
-/* Mac look: the toolbar over the content has no window buttons; they sit in the sidebar's top strip. */
-sn-title-bar.cz-unified > sn-window-controls { display: none; }
-sn-title-bar.cz-unified { flex: none; }
+/* Mac look: the toolbar is the window's title bar, so its empty parts drag the window. */
+.cz-toolbar { --wails-draggable: drag; app-region: drag; }
+.cz-toolbar :is(button, input, select, sn-menubar, cz-segmented, sn-window-controls) { --wails-draggable: no-drag; app-region: no-drag; }
+
+/* An advisor (a second model asked inside a turn): its tag, and its row among the steps. */
+.advisor-tag { border-color: color-mix(in srgb, var(--s4) 55%, transparent); background: color-mix(in srgb, var(--s4) 12%, transparent); }
+.advisor-row { background: color-mix(in srgb, var(--s4) 8%, transparent); }
 
 /* Status tones on badges: the theme declares .sn-tone-* in an earlier layer than the skins' badge
    styles, so a skin's variant fill would win. Re-apply them here, from the same tokens. */

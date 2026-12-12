@@ -7,6 +7,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { UsageService, core } from '../lib/api';
 import { errText, fmtD, fmtT, fmtUSD, fmtWhen, shortModel } from '../lib/format';
+import { PageImports } from '../lib/page';
 import { AppState, SessionRef, isoDay } from '../lib/state';
 import { Segmented } from './shared';
 
@@ -46,17 +47,18 @@ function periodPreset(p: string): { aFrom: string; aTo: string; bFrom: string; b
 @Component({
   selector: 'cz-compare',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SnCommandBarImports, SnStatusPage, HlmButtonImports, HlmBadgeImports, HlmCardImports, HlmInputImports, HlmTableImports, Segmented],
+  imports: [PageImports, SnCommandBarImports, SnStatusPage, HlmButtonImports, HlmBadgeImports, HlmCardImports, HlmInputImports, HlmTableImports, Segmented],
   host: { class: 'flex min-h-0 flex-col' },
   template: `
-    <sn-command-bar title="Compare" titlePosition="start" collapse="none" class="border-b">
-      <span snCommandBarEnd class="flex items-center gap-2 pe-2">
-        <cz-segmented label="Compare" [options]="modes" [value]="state.compareMode()" (valueChange)="state.compareMode.set($event)" />
-      </span>
+    <cz-page-title title="Compare" />
+    <ng-template snPageCommands>
       @if (state.compareMode() === 'sessions') {
         <button snCommand label="Swap" icon="lucideRefreshCw" [priority]="1" [disabled]="!state.compareA() || !state.compareB()" (click)="swap()"></button>
       }
-    </sn-command-bar>
+    </ng-template>
+    <ng-template czPageEnd>
+      <cz-segmented label="Compare" [options]="modes" [value]="state.compareMode()" (valueChange)="state.compareMode.set($event)" />
+    </ng-template>
     <div class="grid min-h-0 flex-1 auto-rows-max content-start gap-4 overflow-auto px-6 pt-4 pb-10 scroll-thin">
       @if (state.compareMode() === 'sessions') {
         <div class="grid grid-cols-2 gap-4">
@@ -180,7 +182,7 @@ export class Compare {
   ];
   protected readonly scopes = [
     { id: 'project' as const, label: 'This project' },
-    { id: 'source' as const, label: 'Whole source' },
+    { id: 'source' as const, label: 'All projects' },
   ];
   readonly preset = signal('week');
   readonly range = signal(periodPreset('week'));

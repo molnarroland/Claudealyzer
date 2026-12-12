@@ -8,37 +8,32 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { BarDatum, StackedBars } from '../charts/stacked-bars';
 import { LineChart, LinePoint } from '../charts/line-chart';
 import { ExportService, InsightService, UsageService, core } from '../lib/api';
-import { AGENTS, AGENT_COLOR, TOKEN_TYPES, errText, fmtD, fmtDay, fmtT, fmtUSD, fmtWhen, shortModel, total } from '../lib/format';
+import { AGENTS, AGENT_COLOR, TOKEN_TYPES, errText, fmtD, fmtDay, fmtT, fmtUSD, fmtWhen, pct, total } from '../lib/format';
+import { PageImports } from '../lib/page';
 import { AppState } from '../lib/state';
-import { AgentTag, FindingsList, Kpi, Segmented, TONE } from './shared';
+import { AgentTag, FindingsList, Kpi, Segmented, SessionMeta, TONE } from './shared';
 
 @Component({
   selector: 'cz-analysis',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SnCommandBarImports, SnStatusPage, HlmButtonImports, HlmBadgeImports, HlmCardImports, HlmTableImports, StackedBars, LineChart, Kpi, AgentTag, FindingsList],
+  imports: [PageImports, SnCommandBarImports, SnStatusPage, HlmButtonImports, HlmBadgeImports, HlmCardImports, HlmTableImports, StackedBars, LineChart, Kpi, SessionMeta, FindingsList],
   host: { class: 'flex min-h-0 flex-col' },
   template: `
-    <sn-command-bar [title]="a()?.title ?? 'Session analysis'" titlePosition="start" class="border-b">
-      @if (a(); as a) {
-        <span snCommandBarEnd class="flex items-center gap-1.5 pe-2">
-          <cz-agent [agent]="a.agent" /><span hlmBadge variant="secondary">{{ shortModel(a.model) }}</span>
-          @if (a.isSubagent) { <span hlmBadge variant="outline">subagent</span> }
-        </span>
-      }
-      <button snCommand label="Back to chat" icon="lucideArrowLeft" [priority]="2" (click)="state.go('history')"></button>
-      <button snCommand label="Cost explained" icon="lucideCircleDollarSign" [priority]="1" [disabled]="!state.current()" (click)="state.go('costs')"></button>
-    </sn-command-bar>
+    <cz-page-title [title]="a()?.title ?? 'Session analysis'" />
     <div class="grid min-h-0 flex-1 auto-rows-max content-start gap-4 overflow-auto px-6 pt-4 pb-10 scroll-thin">
     @if (a(); as a) {
-      <div class="grid grid-cols-6 gap-2.5">
+      <cz-session-meta />
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2.5">
         <cz-kpi label="List price" [value]="fmtUSD(a.usage.costUSD)" hint="API-equivalent" />
         <cz-kpi label="Total tokens" [value]="fmtT(total(a.usage))" [hint]="cacheShare(a) + ' cache read'" />
         <cz-kpi label="Wall time" [value]="fmtD(a.wallMs) || '—'" [hint]="a.turnCount + (a.turnCount === 1 ? ' turn' : ' turns')" />
         <cz-kpi label="Tool time" [value]="a.wallMs ? ((a.toolMs / a.wallMs) * 100).toFixed(0) + '%' : '—'" [hint]="fmtD(a.toolMs)" />
         <cz-kpi label="Peak context" [value]="fmtT(a.peakContext)" [hint]="'turn ' + (a.peakTurn + 1)" />
         <cz-kpi label="Subagent share" [value]="a.isSubagent ? '—' : (a.subagentShare * 100).toFixed(0) + '%'" [hint]="a.isSubagent ? 'this is a subagent' : fmtUSD(a.subagentUSD)" />
+        @if (a.advisor.calls) { <cz-kpi label="Advisor share" [value]="pct(a.advisor.costUSD, a.usage.costUSD)" [hint]="a.advisor.calls + '× · ' + fmtUSD(a.advisor.costUSD)" /> }
       </div>
-      <div class="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4">
+      <div class="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-start gap-4">
+        <div class="grid min-w-0 gap-4">
         <section hlmCard data-size="sm" class="content-start gap-2.5 px-4">
           <div class="flex items-center justify-between"><h3 class="m-0 text-[13.5px] font-semibold">Cost per turn</h3><span class="text-xs text-muted-foreground">click a bar to open that turn</span></div>
           <div class="flex flex-wrap gap-3.5 text-xs text-muted-foreground">
@@ -50,13 +45,6 @@ import { AgentTag, FindingsList, Kpi, Segmented, TONE } from './shared';
           <h3 class="m-0 mt-1.5 text-[13.5px] font-semibold">Peak context per turn</h3>
           <cz-line-chart [data]="peaks()" [ref]="a.contextLimit" refLabel="threshold" seriesName="Peak context" [yFormat]="tok" [valueFormat]="tok" [clickable]="true" (pick)="state.goTurn($event, state.subagentId())" ariaLabel="Peak context per turn" />
         </section>
-        <section hlmCard data-size="sm" class="content-start gap-2.5 px-4">
-          <h3 class="m-0 text-[13.5px] font-semibold">Cost drivers</h3>
-          <p class="m-0 text-xs text-muted-foreground">Ranked by severity and estimated impact. Each one links to its evidence.</p>
-          <cz-findings [findings]="drivers()" />
-        </section>
-      </div>
-      <div class="grid grid-cols-2 gap-4">
         <section hlmCard data-size="sm" class="content-start gap-2.5 px-4">
           <h3 class="m-0 text-[13.5px] font-semibold">Where the time went</h3>
           <p class="m-0 text-xs text-muted-foreground">Wall time per category. Subagents run in parallel, so categories can add up to more than the session.</p>
@@ -89,6 +77,12 @@ import { AgentTag, FindingsList, Kpi, Segmented, TONE } from './shared';
             </table>
           </div>
         </section>
+        </div>
+        <section hlmCard data-size="sm" class="content-start gap-2.5 px-4">
+          <h3 class="m-0 text-[13.5px] font-semibold">Cost drivers</h3>
+          <p class="m-0 text-xs text-muted-foreground">Ranked by severity and estimated impact. Each one links to its evidence.</p>
+          <cz-findings [findings]="drivers()" />
+        </section>
       </div>
       <section hlmCard data-size="sm" class="content-start gap-2.5 px-4">
         <h3 class="m-0 text-[13.5px] font-semibold">Most-read files</h3>
@@ -113,9 +107,7 @@ import { AgentTag, FindingsList, Kpi, Segmented, TONE } from './shared';
     } @else if (state.current()) {
       <p class="text-sm text-muted-foreground">Analyzing…</p>
     } @else {
-      <sn-status-page icon="lucideChartColumn" title="No session open" description="Open a session in History to see what drove its cost and time.">
-        <button hlmBtn variant="outline" (click)="state.go('history')">Go to History</button>
-      </sn-status-page>
+      <sn-status-page icon="lucideChartColumn" title="No session open" description="Pick a session from a project in the sidebar to see what drove its cost and time." />
     }
     </div>
   `,
@@ -125,7 +117,7 @@ export class Analysis {
   protected readonly fmtD = fmtD;
   protected readonly fmtT = fmtT;
   protected readonly fmtUSD = fmtUSD;
-  protected readonly shortModel = shortModel;
+  protected readonly pct = pct;
   protected readonly total = total;
   protected readonly usd = (v: number) => (v >= 10 ? '$' + Math.round(v) : '$' + (v % 1 ? v.toFixed(2) : v));
   protected readonly usdFmt = fmtUSD;
@@ -181,16 +173,17 @@ export class Analysis {
 @Component({
   selector: 'cz-overview',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SnCommandBarImports, SnSelectableImports, HlmButtonImports, HlmBadgeImports, HlmCardImports, HlmTableImports, StackedBars, Kpi, AgentTag, Segmented],
+  imports: [PageImports, SnCommandBarImports, SnSelectableImports, HlmButtonImports, HlmBadgeImports, HlmCardImports, HlmTableImports, StackedBars, Kpi, AgentTag, Segmented],
   host: { class: 'flex min-h-0 flex-col' },
   template: `
-    <sn-command-bar [title]="o()?.title ?? 'Overview'" titlePosition="start" collapse="none" class="border-b">
-      <span snCommandBarEnd class="flex items-center gap-2 pe-2">
-        <cz-segmented label="Scope" [options]="scopes" [(value)]="scope" />
-        @if (!state.filter().from && !state.filter().to) { <cz-segmented label="Range" [options]="ranges" [(value)]="days" /> }
-      </span>
+    <cz-page-title [title]="scope() === 'project' && o() ? 'Overview · ' + o()!.title : 'Overview'" />
+    <ng-template snPageCommands>
       <button snCommand label="Export CSV" icon="lucideDownload" [priority]="1" (click)="exportCsv()"></button>
-    </sn-command-bar>
+    </ng-template>
+    <ng-template czPageEnd>
+      <cz-segmented label="Scope" [options]="scopes" [(value)]="scope" />
+      @if (!state.filter().from && !state.filter().to) { <cz-segmented label="Range" [options]="ranges" [(value)]="days" /> }
+    </ng-template>
     <div class="grid min-h-0 flex-1 auto-rows-max content-start gap-4 overflow-auto px-6 pt-4 pb-10 scroll-thin">
     @if (o()?.path) { <span class="mono -mb-2 text-xs text-muted-foreground">{{ o()!.path }}</span> }
     @if (o(); as o) {
@@ -264,7 +257,7 @@ export class Overview {
   readonly picked = signal<readonly string[]>([]);
   readonly o = signal<core.Overview | null>(null);
   readonly days = signal(30);
-  readonly scope = signal<'project' | 'source'>('project');
+  readonly scope = this.state.reach;
   readonly sort = signal<'cost' | 'recent' | 'turns' | 'peak'>('cost');
   protected readonly ranges = [
     { id: 7, label: '7 days' },
@@ -272,8 +265,8 @@ export class Overview {
     { id: 0, label: 'All' },
   ];
   protected readonly scopes = [
+    { id: 'source' as const, label: 'All projects' },
     { id: 'project' as const, label: 'This project' },
-    { id: 'source' as const, label: 'Whole source' },
   ];
   protected readonly headers = [
     { id: 'title', label: 'Session', sort: null, num: false },

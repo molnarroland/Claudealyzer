@@ -3,21 +3,24 @@ import { Events } from '@wailsio/runtime';
 import { HistoryService, SourceService, core, m } from './api';
 import { errText } from './format';
 
+/** What a view is about: the open session, the selected project, or everything (the sidebar's Library). */
+export type ViewGroup = 'session' | 'project' | 'library' | 'app';
+
 export type View = 'history' | 'search' | 'analysis' | 'overview' | 'calendar' | 'costs' | 'project' | 'compare' | 'trends' | 'budgets' | 'settings';
 
-/** Views in sidebar and View-menu order; `key` is the key of the mod+key shortcut. */
-export const VIEWS: { id: View; label: string; icon: string; key: string }[] = [
-  { id: 'history', label: 'History', icon: 'lucideMessagesSquare', key: '1' },
-  { id: 'search', label: 'Search', icon: 'lucideSearch', key: 'k' },
-  { id: 'analysis', label: 'Session analysis', icon: 'lucideChartColumn', key: '2' },
-  { id: 'costs', label: 'Cost explained', icon: 'lucideCircleDollarSign', key: '3' },
-  { id: 'overview', label: 'Overview', icon: 'lucideLayoutGrid', key: '4' },
-  { id: 'calendar', label: 'Calendar', icon: 'lucideCalendarDays', key: '5' },
-  { id: 'project', label: 'Project dashboard', icon: 'lucideFolderKanban', key: '6' },
-  { id: 'compare', label: 'Compare', icon: 'lucideGitCompare', key: '7' },
-  { id: 'trends', label: 'Insight trends', icon: 'lucideTrendingDown', key: '8' },
-  { id: 'budgets', label: 'Budgets & limits', icon: 'lucideGauge', key: '9' },
-  { id: 'settings', label: 'Sources & settings', icon: 'lucideSettings', key: ',' },
+/** Views in View-menu order; `key` is the key of the mod+key shortcut. */
+export const VIEWS: { id: View; label: string; icon: string; key: string; group: ViewGroup }[] = [
+  { id: 'history', label: 'Chat', icon: 'lucideMessagesSquare', key: '1', group: 'session' },
+  { id: 'search', label: 'Search', icon: 'lucideSearch', key: 'k', group: 'app' },
+  { id: 'analysis', label: 'Session analysis', icon: 'lucideChartColumn', key: '2', group: 'session' },
+  { id: 'costs', label: 'Cost explained', icon: 'lucideCircleDollarSign', key: '3', group: 'session' },
+  { id: 'overview', label: 'Overview', icon: 'lucideLayoutGrid', key: '4', group: 'library' },
+  { id: 'calendar', label: 'Calendar', icon: 'lucideCalendarDays', key: '5', group: 'library' },
+  { id: 'project', label: 'Project dashboard', icon: 'lucideFolderKanban', key: '6', group: 'project' },
+  { id: 'compare', label: 'Compare', icon: 'lucideGitCompare', key: '7', group: 'library' },
+  { id: 'trends', label: 'Insight trends', icon: 'lucideTrendingDown', key: '8', group: 'library' },
+  { id: 'budgets', label: 'Budgets & limits', icon: 'lucideGauge', key: '9', group: 'library' },
+  { id: 'settings', label: 'Sources & settings', icon: 'lucideSettings', key: ',', group: 'app' },
 ];
 
 /** Date presets of the global filter; "custom" shows two date fields. */
@@ -50,7 +53,7 @@ export { iso as isoDay };
 
 export type SessionRef = { sourceId: string; id: string; title?: string };
 export type Toast = { id: number; title: string; body?: string; tone: 'info' | 'warn' | 'error' | 'ok'; alert?: core.Alert };
-export type PanelScope = { kind: 'Session' | 'Subagent' | 'Turn'; name: string; usage: m.Usage; turns: m.Turn[] };
+export type PanelScope = { kind: 'Session' | 'Subagent' | 'Turn'; name: string; usage: m.Usage; advisor: m.Usage; turns: m.Turn[] };
 
 /** App-wide UI state. Data is fetched from the Go services on selection changes. */
 @Injectable({ providedIn: 'root' })
@@ -76,15 +79,22 @@ export class AppState {
   readonly turn = signal<number | null>(null);
   readonly sheetStep = signal<string | null>(null);
   readonly panelOpen = signal(true);
+  readonly sidebarOpen = signal(true);
+  /** The sidebar's search text and open folders, kept here because hiding the sidebar removes it. */
+  readonly treeQuery = signal('');
+  readonly treeOpen = signal(new Set<string>());
+  /** The filter bar under the toolbar. */
+  readonly filtersOpen = signal(false);
   readonly panelTab = signal<'usage' | 'insights'>('usage');
   readonly scan = signal<core.ScanStatus | null>(null);
   readonly scrollToTurn = signal<{ turn: number; n: number } | null>(null);
   /** Bumped by File → Add source…; Settings opens its sheet when it changes. */
   readonly addSourceRequest = signal(0);
-  /** Calendar: shown month (YYYY-MM, "" = current), opened day (YYYY-MM-DD) and scope. Kept here so they survive view switches. */
+  /** Calendar: shown month (YYYY-MM, "" = current), opened day (YYYY-MM-DD). Kept here so they survive view switches. */
   readonly calMonth = signal('');
   readonly calDay = signal<string | null>(null);
-  readonly calScope = signal<'project' | 'source'>('source');
+  /** Library views: every project, or only the selected one. One choice for all of them. */
+  readonly reach = signal<'project' | 'source'>('source');
   /** Global filter (model and dates): narrows the project tree, Overview, the dashboards and Search. */
   readonly filter = signal<core.Filter>(EMPTY_FILTER);
   readonly rangePreset = signal<RangePreset>('any');
@@ -100,6 +110,10 @@ export class AppState {
   readonly toasts = signal<Toast[]>([]);
   private toastSeq = 0;
 
+  readonly group = computed<ViewGroup>(() => VIEWS.find((v) => v.id === this.view())?.group ?? 'app');
+  /** Any filter in the filter bar is on: the model and dates, or the source and agent. */
+  readonly narrowed = computed(() => this.filtered() || this.sourceId() !== 'all' || this.agent() !== 'all');
+
   readonly project = computed(() => this.projects().find((p) => p.key === this.projectKey()) ?? null);
   readonly session = computed(() => this.detail()?.session ?? null);
   /** The transcript being shown: a subagent's, or the session's. */
@@ -113,11 +127,11 @@ export class AppState {
     if (t != null && turns[t]) {
       const u = { ...turns[t].usage };
       addUsage(u, turns[t].subagentUsage);
-      return { kind: 'Turn', name: `Turn ${t + 1} · ${turns[t].prompt}`, usage: u, turns: [turns[t]] };
+      return { kind: 'Turn', name: turns[t].prompt, usage: u, advisor: turns[t].advisorUsage, turns: [turns[t]] };
     }
     const sa = this.subagent();
-    if (this.subagentId() && sa) return { kind: 'Subagent', name: sa.description || sa.type, usage: sa.usage, turns };
-    return { kind: 'Session', name: s.title, usage: s.usage, turns };
+    if (this.subagentId() && sa) return { kind: 'Subagent', name: sa.description || sa.type, usage: sa.usage, advisor: sumUsage(turns.map((x) => x.advisorUsage)), turns };
+    return { kind: 'Session', name: s.title, usage: s.usage, advisor: s.advisorUsage, turns };
   });
 
   private seq = 0;
@@ -217,8 +231,10 @@ export class AppState {
 
   async selectSource(id: string): Promise<void> {
     this.sourceId.set(id);
-    this.projectKey.set(null);
     await this.refreshLists();
+    if (this.group() !== 'session') return; // elsewhere a filter narrows the view; the open session stays
+    const c = this.current();
+    if (c && this.sessions().some((s) => s.sourceId === c.sourceId && s.id === c.id)) return;
     const s = this.sessions()[0];
     if (s) await this.openSession(s.sourceId, s.id);
   }
@@ -226,6 +242,7 @@ export class AppState {
   async selectAgent(a: string): Promise<void> {
     this.agent.set(a);
     await this.refreshLists();
+    if (this.group() !== 'session') return;
     const c = this.current();
     if (!c || !this.sessions().some((s) => s.sourceId === c.sourceId && s.id === c.id)) {
       const s = this.sessions()[0];
@@ -240,6 +257,13 @@ export class AppState {
     if (s) await this.openSession(s.sourceId, s.id);
   }
 
+  /** Opens a project's dashboard; the open session stays as it is. */
+  async showProject(key: string): Promise<void> {
+    this.projectKey.set(key);
+    this.go('project');
+    await this.loadSessions();
+  }
+
   /** Applies a new filter to the tree and every view. */
   async setFilter(f: Partial<core.Filter>, preset?: RangePreset): Promise<void> {
     this.filter.set({ ...this.filter(), ...f });
@@ -249,6 +273,8 @@ export class AppState {
 
   async clearFilter(): Promise<void> {
     this.rangePreset.set('any');
+    this.sourceId.set('all');
+    this.agent.set('all');
     await this.setFilter(EMPTY_FILTER);
   }
 
@@ -368,6 +394,12 @@ export class AppState {
     this.turn.set(turn);
     this.sheetStep.set(stepId);
   }
+}
+
+export function sumUsage(us: (m.Usage | null | undefined)[]): m.Usage {
+  const sum = {} as m.Usage;
+  for (const u of us) addUsage(sum, u);
+  return sum;
 }
 
 export function addUsage(a: m.Usage, b: m.Usage | null | undefined): void {

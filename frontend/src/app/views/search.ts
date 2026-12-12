@@ -5,6 +5,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HistoryService, core } from '../lib/api';
 import { errText, fmtUSD, fmtWhen } from '../lib/format';
+import { PageImports } from '../lib/page';
 import { AppState } from '../lib/state';
 import { AgentTag, Segmented } from './shared';
 
@@ -27,14 +28,13 @@ const KIND_LABEL: Record<string, string> = { prompt: 'prompt', answer: 'answer',
 @Component({
   selector: 'cz-search',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SnCommandBarImports, SnStatusPage, HlmInputImports, HlmButtonImports, HlmBadgeImports, AgentTag, Segmented],
+  imports: [PageImports, SnCommandBarImports, SnStatusPage, HlmInputImports, HlmButtonImports, HlmBadgeImports, AgentTag, Segmented],
   host: { class: 'flex min-h-0 flex-col' },
   template: `
-    <sn-command-bar title="Search" titlePosition="start" collapse="none" class="border-b">
-      <span snCommandBarEnd class="flex items-center gap-2 pe-2">
-        <cz-segmented label="Search in" [options]="scopes" [value]="scope()" (valueChange)="scope.set($event)" />
-      </span>
-    </sn-command-bar>
+    <cz-page-title title="Search" />
+    <ng-template czPageEnd>
+      <cz-segmented label="Search in" [options]="scopes" [value]="scope()" (valueChange)="scope.set($event)" />
+    </ng-template>
     <div class="grid gap-2 border-b px-6 py-3">
       <div class="flex items-center gap-2">
         <input #field hlmInput type="search" class="h-9 min-w-0 flex-1 text-[14px]" placeholder='Search prompts, answers, commands and files. Use "quotes" for a phrase.'
@@ -73,7 +73,7 @@ const KIND_LABEL: Record<string, string> = { prompt: 'prompt', answer: 'answer',
           }
         }
       } @else if (!state.searchQuery().trim()) {
-        <sn-status-page icon="lucideSearch" title="Search every transcript" description="Find a prompt, an answer, a command or a file path across all sessions. The source, agent and title-bar filters apply." />
+        <sn-status-page icon="lucideSearch" title="Search every transcript" description="Find a prompt, an answer, a command or a file path across all sessions. The filters apply." />
       }
     </div>
   `,

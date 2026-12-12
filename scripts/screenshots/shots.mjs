@@ -41,18 +41,23 @@ const look = async (skin, scheme) => {
   await pick('Color scheme', scheme);
 };
 
+/** The open session's views switch in the toolbar: Chat, Analysis, Cost. */
+const sessionView = async (label) => {
+  await page.locator('sn-command-bar cz-segmented[label="Session view"]').getByText(label, { exact: true }).click();
+  await wait();
+};
+
 const folder = (name) => page.locator(`sn-tree-item[aria-level="1"][aria-label="${name}"]`);
 
-/** History with the demo session open: only its project expanded, sorted by cost, the first turn's steps shown. */
+/** The chat with the demo session open: only its project expanded, sorted by cost, the first turn's steps shown. */
 const openSession = async () => {
-  await nav('History');
   await folder(PROJECT).locator(':scope > .row').click();
   await wait();
   // Close every other project folder, so the tree shows just this project's sessions.
   for (const item of await page.locator('sn-tree-item[aria-level="1"][aria-expanded="true"]').all()) {
     if ((await item.getAttribute('aria-label')) !== PROJECT) await item.locator(':scope > .row > .expander').click();
   }
-  await page.locator('cz-segmented', { hasText: 'Cost' }).first().getByText('Cost', { exact: true }).click();
+  await page.locator('cz-sidebar cz-segmented').getByText('Cost', { exact: true }).click();
   await wait();
   await folder(PROJECT).locator(`sn-tree-item[aria-label^="${SESSION}"]`).first().click();
   await wait(1500);
@@ -72,7 +77,11 @@ await page.locator('text=npm test').first().click();
 await shot('step-detail');
 await page.keyboard.press('Escape');
 await wait();
-for (const [label, name] of [['Session analysis', 'analysis'], ['Cost explained', 'costs'], ['Overview', 'overview'], ['Calendar', 'calendar']]) {
+for (const [label, name] of [['Analysis', 'analysis'], ['Cost', 'costs']]) {
+  await sessionView(label);
+  await shot(name);
+}
+for (const [label, name] of [['Overview', 'overview'], ['Calendar', 'calendar']]) {
   await nav(label);
   await shot(name);
 }
@@ -83,11 +92,12 @@ await shot('settings');
 
 // The 0.2 views: search, the project dashboard, compare, trends, budgets.
 await openSession();
-await page.getByRole('button', { name: 'Search transcripts', exact: true }).click();
+await page.keyboard.press('ControlOrMeta+k');
 await wait();
 await page.getByLabel('Search transcripts', { exact: true }).fill('cache');
 await shot('search');
-await nav('Project dashboard');
+await folder(PROJECT).locator(':scope > .row').click();
+await wait();
 await shot('project');
 await nav('Compare');
 await page.locator('cz-segmented', { hasText: 'Two periods' }).getByText('Two periods', { exact: true }).click();
@@ -112,7 +122,7 @@ await shot('insights');
 await look(/^macOS/, /Dark/i);
 await openSession();
 await shot('history-dark');
-await nav('Session analysis');
+await sessionView('Analysis');
 await shot('analysis-dark');
 
 // ---- Windows 11 ----
@@ -130,7 +140,7 @@ await shot('linux-history');
 await look(/^GNOME/, /Dark/i);
 await openSession();
 await shot('linux-history-dark');
-await nav('Session analysis');
+await sessionView('Analysis');
 await shot('linux-analysis-dark');
 
 // Back to following the system, as a new install does.

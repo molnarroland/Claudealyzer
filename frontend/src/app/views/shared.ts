@@ -3,7 +3,7 @@ import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmToggleGroupImports } from '@spartan-ng/helm/toggle-group';
 import { ins, m } from '../lib/api';
-import { AGENTS, AGENT_COLOR, TOKEN_TYPES, fmtT, fmtUSD } from '../lib/format';
+import { AGENTS, AGENT_COLOR, TOKEN_TYPES, fmtT, fmtUSD, shortModel } from '../lib/format';
 import { AppState } from '../lib/state';
 
 @Component({
@@ -16,6 +16,35 @@ export class AgentTag {
   readonly agent = input.required<string>();
   readonly name = computed(() => AGENTS[this.agent()] ?? this.agent());
   readonly color = computed(() => AGENT_COLOR[this.agent()] ?? 'var(--muted-foreground)');
+}
+
+/** The open session (or subagent) in one line: agent, project, models and branch. */
+@Component({
+  selector: 'cz-session-meta',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [AgentTag, HlmBadgeImports, HlmButtonImports],
+  host: { class: 'flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs' },
+  template: `
+    @if (state.session(); as s) {
+      <cz-agent [agent]="s.agent" />
+      <button hlmBtn variant="link" size="xs" class="h-auto p-0" (click)="state.showProject(s.projectKey)">{{ projectName() }}</button>
+      @if (state.subagentId()) {
+        <span hlmBadge variant="outline">subagent</span>
+        <span hlmBadge variant="secondary">{{ shortModel(state.subagent()?.model) }}</span>
+      } @else {
+        @for (x of s.models ?? []; track x) { <span hlmBadge [variant]="x === s.mainModel ? 'secondary' : 'outline'">{{ shortModel(x) }}</span> }
+      }
+      @if (s.gitBranch) { <span class="mono truncate text-muted-foreground" title="Git branch">{{ s.gitBranch }}</span> }
+    }
+  `,
+})
+export class SessionMeta {
+  protected readonly state = inject(AppState);
+  protected readonly shortModel = shortModel;
+  readonly projectName = computed(() => {
+    const key = this.state.session()?.projectKey ?? '';
+    return this.state.projects().find((p) => p.key === key)?.name ?? key.split('/').pop();
+  });
 }
 
 /** Severity → the theme's status tone (follows the OS palette and contrast settings). */

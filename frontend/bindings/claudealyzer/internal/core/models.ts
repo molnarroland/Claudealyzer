@@ -67,6 +67,11 @@ export interface Analysis {
     "peakTurn": number;
     "subagentUSD": number;
     "subagentShare": number;
+
+    /**
+     * the advisor's part of Usage
+     */
+    "advisor": model$0.Usage;
     "contextLimit": number;
     "turns": TurnBar[] | null;
     "time": TimeBucket[] | null;
@@ -272,6 +277,11 @@ export interface CostReport {
     "reported": number | null;
     "rateLimitPct": number | null;
     "unpriced": number;
+
+    /**
+     * the advisor's part of List
+     */
+    "advisor": model$0.Usage;
 }
 
 export interface DayDetail {
@@ -343,6 +353,11 @@ export interface DaySession {
     "usage": model$0.Usage;
     "byModel": { [_ in string]?: model$0.Usage } | null;
     "subagentUsage": model$0.Usage;
+
+    /**
+     * advisor calls, subagents' included; part of Usage
+     */
+    "advisorUsage": model$0.Usage;
     "peakContext": number;
     "reportedCost": number | null;
     "agentVersion": string;
@@ -700,6 +715,11 @@ export interface SessionRow {
     "usage": model$0.Usage;
     "byModel": { [_ in string]?: model$0.Usage } | null;
     "subagentUsage": model$0.Usage;
+
+    /**
+     * advisor calls, subagents' included; part of Usage
+     */
+    "advisorUsage": model$0.Usage;
     "peakContext": number;
     "reportedCost": number | null;
     "agentVersion": string;

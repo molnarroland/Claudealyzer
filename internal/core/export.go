@@ -41,14 +41,14 @@ func (c *Core) SessionsCSV(projectKey, sourceID, agent string, days int, f Filte
 	o := c.Overview(projectKey, sourceID, agent, days, f)
 	header := []string{"session_id", "title", "agent", "source", "project", "project_path", "git_branch", "started", "ended",
 		"turns", "subagents", "main_model", "models", "input_tokens", "cache_write_tokens", "cache_read_tokens", "output_tokens",
-		"reasoning_tokens", "api_calls", "peak_context", "list_price_usd", "your_cost_usd", "subagent_usd", "findings_high", "findings_medium", "unpriced_tokens"}
+		"reasoning_tokens", "api_calls", "peak_context", "list_price_usd", "your_cost_usd", "subagent_usd", "findings_high", "findings_medium", "unpriced_tokens", "advisor_calls", "advisor_usd"}
 	var rows [][]string
 	for _, r := range o.Rows {
 		u := r.Usage
 		rows = append(rows, []string{r.ID, r.Title, string(r.Agent), r.SourceName, projectName(r.ProjectKey), ShortHome(r.ProjectKey), r.GitBranch,
 			isoTime(r.StartedAt), isoTime(r.EndedAt), strconv.Itoa(r.TurnCount), strconv.Itoa(r.SubagentCount), r.MainModel, strings.Join(r.Models, " "),
 			i2(u.Input), i2(u.CacheWrite()), i2(u.CacheRead), i2(u.Output), i2(u.Reasoning), strconv.Itoa(u.Calls), i2(r.PeakContext),
-			f2(u.CostUSD), f2(r.EffectiveUSD), f2(r.SubagentUsage.CostUSD), strconv.Itoa(r.FindingsHigh), strconv.Itoa(r.FindingsMed), i2(u.UnpricedTokens)})
+			f2(u.CostUSD), f2(r.EffectiveUSD), f2(r.SubagentUsage.CostUSD), strconv.Itoa(r.FindingsHigh), strconv.Itoa(r.FindingsMed), i2(u.UnpricedTokens), strconv.Itoa(r.AdvisorUsage.Calls), f2(r.AdvisorUsage.CostUSD)})
 	}
 	return writeCSV(header, rows)
 }
@@ -150,6 +150,9 @@ func writeTurnsMD(b *strings.Builder, turns []model.Turn, level string, withStep
 		u := t.Usage
 		u.Add(t.SubagentUsage)
 		meta = append(meta, fmt.Sprintf("$%.2f list price", u.CostUSD), "peak context "+fmtTok(t.PeakContext))
+		if a := t.AdvisorUsage; a.Calls > 0 {
+			meta = append(meta, fmt.Sprintf("advisor ×%d $%.2f", a.Calls, a.CostUSD))
+		}
 		if t.Compacted {
 			meta = append(meta, "compacted")
 		}
@@ -167,6 +170,9 @@ func writeTurnsMD(b *strings.Builder, turns []model.Turn, level string, withStep
 				line := fmt.Sprintf("- `%s` %s", st.Kind, mdEscapeInline(adapters.OneLine(st.Title, 200)))
 				if d := fmtDur(st.DurationMs); d != "" {
 					line += " (" + d + ")"
+				}
+				if st.Kind == model.StepAdvisor && st.Usage != nil {
+					line += fmt.Sprintf(" · %s, %s tokens, $%.2f", st.Model, fmtTok(st.Usage.Total()), st.Usage.CostUSD)
 				}
 				if st.IsError {
 					line += " **error**"
@@ -208,6 +214,9 @@ func (c *Core) SessionMarkdown(sourceID, id string, withSteps bool) ([]byte, err
 	}
 	if s.SubagentCount > 0 {
 		rows = append(rows, [2]string{"Subagents", fmt.Sprintf("%d · $%.2f", s.SubagentCount, s.SubagentUsage.CostUSD)})
+	}
+	if a := s.AdvisorUsage; a.Calls > 0 {
+		rows = append(rows, [2]string{"Advisor", fmt.Sprintf("%d calls · $%.2f", a.Calls, a.CostUSD)})
 	}
 	b.WriteString("| | |\n|---|---|\n")
 	for _, r := range rows {

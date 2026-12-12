@@ -8,6 +8,7 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { BarDatum, StackedBars } from '../charts/stacked-bars';
 import { ExportService, UsageService, core } from '../lib/api';
 import { AGENTS, AGENT_COLOR, errText, fmtDay, fmtT, fmtUSD, fmtWhen, shortModel } from '../lib/format';
+import { PageImports } from '../lib/page';
 import { AppState } from '../lib/state';
 import { AgentTag, Kpi, Segmented, TONE } from './shared';
 
@@ -15,22 +16,23 @@ import { AgentTag, Kpi, Segmented, TONE } from './shared';
 @Component({
   selector: 'cz-project',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SnCommandBarImports, SnStatusPage, SnSelectableImports, HlmButtonImports, HlmBadgeImports, HlmCardImports, HlmTableImports, StackedBars, Kpi, AgentTag, Segmented],
+  imports: [PageImports, SnCommandBarImports, SnStatusPage, SnSelectableImports, HlmButtonImports, HlmBadgeImports, HlmCardImports, HlmTableImports, StackedBars, Kpi, AgentTag, Segmented],
   host: { class: 'flex min-h-0 flex-col' },
   template: `
-    <sn-command-bar [title]="r()?.name ?? 'Project dashboard'" titlePosition="start" collapse="none" class="border-b">
-      <span snCommandBarEnd class="flex items-center gap-2 pe-2">
-        <cz-segmented label="Range" [options]="ranges" [(value)]="days" />
-      </span>
+    <cz-page-title [title]="r()?.name ?? 'Project dashboard'" />
+    <ng-template snPageCommands>
       <button snCommand label="Insight trends" icon="lucideTrendingDown" [priority]="1" [disabled]="!state.projectKey()" (click)="state.go('trends')"></button>
       <button snCommand label="Export CSV" icon="lucideDownload" [priority]="0" [disabled]="!state.projectKey()" (click)="exportCsv()"></button>
-    </sn-command-bar>
+    </ng-template>
+    <ng-template czPageEnd>
+      <cz-segmented label="Range" [options]="ranges" [(value)]="days" />
+    </ng-template>
     <div class="grid min-h-0 flex-1 auto-rows-max content-start gap-4 overflow-auto px-6 pt-4 pb-10 scroll-thin">
     @if (r(); as r) {
       <span class="mono -mb-2 flex items-center gap-2 text-xs text-muted-foreground">{{ r.path }}
         @for (a of r.agents ?? []; track a) { <cz-agent [agent]="a" /> }</span>
       @if (!r.sessions) {
-        <sn-status-page icon="lucideSearchX" title="No sessions in this range" description="Pick a longer range, or clear the title-bar filters." />
+        <sn-status-page icon="lucideSearchX" title="No sessions in this range" description="Pick a longer range, or clear the filters." />
       } @else {
         <div class="grid grid-cols-6 gap-2.5">
           <cz-kpi label="List price" [value]="fmtUSD(r.usage.costUSD)" [hint]="rangeLabel()" />

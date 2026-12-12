@@ -7,6 +7,7 @@ import { HlmTableImports } from '@spartan-ng/helm/table';
 import { BarDatum, StackedBars } from '../charts/stacked-bars';
 import { ExportService, UsageService, core, m } from '../lib/api';
 import { errText, fmtD, fmtT, fmtUSD, shortModel, total } from '../lib/format';
+import { PageImports } from '../lib/page';
 import { AppState } from '../lib/state';
 import { AgentTag, Kpi, Segmented, TokenBreakdown } from './shared';
 
@@ -31,10 +32,11 @@ function addMonths(month: string, n: number): string {
 @Component({
   selector: 'cz-calendar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SnCommandBarImports, SnStatusPage, HlmAlertImports, HlmButtonImports, HlmCardImports, HlmTableImports, StackedBars, Kpi, AgentTag, TokenBreakdown, Segmented],
+  imports: [PageImports, SnCommandBarImports, SnStatusPage, HlmAlertImports, HlmButtonImports, HlmCardImports, HlmTableImports, StackedBars, Kpi, AgentTag, TokenBreakdown, Segmented],
   host: { class: 'flex min-h-0 flex-col', '(document:keydown)': 'key($event)' },
   template: `
-    <sn-command-bar [title]="state.calDay() ? dayLabel(state.calDay()!) : monthLabel(month())" titlePosition="start" class="border-b">
+    <cz-page-title [title]="state.calDay() ? dayLabel(state.calDay()!) : monthLabel(month())" />
+    <ng-template snPageCommands>
       @if (state.calDay(); as d) {
         <button snCommand [label]="monthLabel(d.slice(0, 7))" icon="lucideArrowLeft" [priority]="3" (click)="state.calDay.set(null)"></button>
         <sn-command-group label="Day">
@@ -49,13 +51,13 @@ function addMonths(month: string, n: number): string {
         <button snCommand label="This month" icon="lucideCalendarDays" [priority]="1" [disabled]="month() === today.slice(0, 7)" (click)="state.calMonth.set('')"></button>
         <button snCommand label="Export month" icon="lucideDownload" [priority]="0" (click)="exportCsv()"></button>
       }
-      <span snCommandBarEnd class="flex items-center gap-2 pe-2">
-        <cz-segmented label="Scope" [options]="scopes" [value]="state.calScope()" (valueChange)="state.calScope.set($event)" />
-        @if (!state.calDay()) {
-          <cz-segmented label="Shade days by" [options]="metrics" [(value)]="metric" />
-        }
-      </span>
-    </sn-command-bar>
+    </ng-template>
+    <ng-template czPageEnd>
+      <cz-segmented label="Scope" [options]="scopes" [value]="state.reach()" (valueChange)="state.reach.set($event)" />
+      @if (!state.calDay()) {
+        <cz-segmented label="Shade days by" [options]="metrics" [(value)]="metric" />
+      }
+    </ng-template>
     <div class="grid min-h-0 flex-1 auto-rows-max content-start gap-4 overflow-auto px-6 pt-4 pb-10 scroll-thin">
     @if (cal()?.title) { <span class="-mb-2 text-xs text-muted-foreground">{{ cal()!.title }}</span> }
 
@@ -216,7 +218,7 @@ export class Calendar {
   protected readonly hourFmt = fmtUSD;
   protected readonly hourSeries = [{ key: 'cost', name: 'List price', color: 'var(--s1)' }];
   protected readonly scopes = [
-    { id: 'source' as const, label: 'Whole source' },
+    { id: 'source' as const, label: 'All projects' },
     { id: 'project' as const, label: 'This project' },
   ];
   protected readonly metrics = [
@@ -232,7 +234,7 @@ export class Calendar {
   /** Changes once per finished scan, not on every progress tick. */
   private readonly lastScan = computed(() => this.state.scan()?.last ?? 0);
   readonly month = computed(() => this.state.calMonth() || this.today.slice(0, 7));
-  private readonly projectKey = computed(() => (this.state.calScope() === 'project' ? (this.state.projectKey() ?? '') : ''));
+  private readonly projectKey = computed(() => (this.state.reach() === 'project' ? (this.state.projectKey() ?? '') : ''));
   private daySeq = 0;
 
   constructor() {

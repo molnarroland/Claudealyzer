@@ -25,7 +25,7 @@ import (
 	"claudealyzer/internal/pricing"
 )
 
-const indexVersion = 6
+const indexVersion = 7
 
 type entry struct {
 	Size  int64                `json:"size"`

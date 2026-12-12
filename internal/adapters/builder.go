@@ -126,6 +126,20 @@ func (b *Builder) AddCall(modelID string, ts int64, u model.Usage) {
 
 // AddCallAt records an API response on a given turn.
 func (b *Builder) AddCallAt(turn int, modelID string, ts int64, u model.Usage) {
+	b.addCall(turn, "", modelID, ts, u)
+}
+
+// AddAdvisorCall records a request to an advisor model on a given turn and, when toolID names the
+// step that asked for it, on that step. The advisor has its own context window, so it does not
+// count towards the turn's peak context.
+func (b *Builder) AddAdvisorCall(turn int, toolID, modelID string, ts int64, u model.Usage) {
+	u = b.addCall(turn, model.RoleAdvisor, modelID, ts, u)
+	if s := b.Step(toolID); s != nil {
+		s.Model, s.Usage = modelID, &u
+	}
+}
+
+func (b *Builder) addCall(turn int, role, modelID string, ts int64, u model.Usage) model.Usage {
 	if turn < 0 || turn >= len(b.Turns) {
 		b.cur(ts)
 		turn = len(b.Turns) - 1
@@ -133,14 +147,25 @@ func (b *Builder) AddCallAt(turn int, modelID string, ts int64, u model.Usage) {
 	t := &b.Turns[turn]
 	u.Calls = 1
 	pricing.Apply(modelID, ts, &u)
-	b.Calls = append(b.Calls, model.Call{Model: modelID, Time: ts, Turn: turn, Usage: u})
+	b.Calls = append(b.Calls, model.Call{Role: role, Model: modelID, Time: ts, Turn: turn, Usage: u})
 	t.Usage.Add(u)
-	if c := u.Context(); c > t.PeakContext {
+	if role == model.RoleAdvisor {
+		t.AdvisorUsage.Add(u)
+	} else if c := u.Context(); c > t.PeakContext {
 		t.PeakContext = c
 	}
-	if modelID != "" && !contains(t.Models, modelID) {
-		t.Models = append(t.Models, modelID)
+	if modelID != "" {
+		if !contains(t.Models, modelID) {
+			t.Models = append(t.Models, modelID)
+		}
+		if t.ByModel == nil {
+			t.ByModel = map[string]model.Usage{}
+		}
+		m := t.ByModel[modelID]
+		m.Add(u)
+		t.ByModel[modelID] = m
 	}
+	return u
 }
 
 // Finish computes answers and durations. lastTs is the last record time.
@@ -307,6 +332,8 @@ func NormTool(name string) model.StepKind {
 		return model.StepSearch
 	case n == "agent" || n == "task":
 		return model.StepAgent
+	case n == "advisor":
+		return model.StepAdvisor
 	}
 	return model.StepTool
 }
@@ -363,6 +390,8 @@ func Describe(s *model.Step, input map[string]any) {
 		}
 	case model.StepAgent:
 		s.Title = "Agent  " + str("description", "prompt")
+	case model.StepAdvisor:
+		s.Title = "Asked the advisor"
 	default:
 		b, _ := json.Marshal(input)
 		s.Title = s.Tool + "  " + OneLine(string(b), 200)

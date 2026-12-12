@@ -55,8 +55,12 @@ func (u Usage) Context() int64 { return u.Input + u.CacheWrite() + u.CacheRead }
 
 func (u Usage) Total() int64 { return u.Context() + u.Output }
 
-// Call is one API response, counted once.
+// RoleAdvisor marks a call the agent's model made to a second model for advice, inside its own turn.
+const RoleAdvisor = "advisor"
+
+// Call is one model request, counted once.
 type Call struct {
+	Role  string `json:"role"` // "" for the agent's own model, or RoleAdvisor
 	Model string `json:"model"`
 	Time  int64  `json:"time"`
 	Turn  int    `json:"turn"`
@@ -73,6 +77,7 @@ const (
 	StepEdit     StepKind = "edit"
 	StepSearch   StepKind = "search"
 	StepAgent    StepKind = "agent"
+	StepAdvisor  StepKind = "advisor"
 	StepTool     StepKind = "tool"
 	StepSystem   StepKind = "system"
 )
@@ -95,20 +100,26 @@ type Step struct {
 	SubagentID   string   `json:"subagentId"`
 	Category     string   `json:"category"` // test | build | heavy | ""
 	Files        []string `json:"files"`
+	// Advisor steps: the model that was asked, and what asking it used (nil when the transcript has no usage for it).
+	Model string `json:"model"`
+	Usage *Usage `json:"usage"`
 }
 
 type Turn struct {
-	Index         int      `json:"index"`
-	Prompt        string   `json:"prompt"`
-	StartedAt     int64    `json:"startedAt"`
-	DurationMs    int64    `json:"durationMs"`
-	Steps         []Step   `json:"steps"`
-	Answer        string   `json:"answer"`
-	Usage         Usage    `json:"usage"`         // this turn's own calls
-	SubagentUsage Usage    `json:"subagentUsage"` // subagents started in this turn
-	PeakContext   int64    `json:"peakContext"`
-	Compacted     bool     `json:"compacted"`
-	Models        []string `json:"models"`
+	Index         int    `json:"index"`
+	Prompt        string `json:"prompt"`
+	StartedAt     int64  `json:"startedAt"`
+	DurationMs    int64  `json:"durationMs"`
+	Steps         []Step `json:"steps"`
+	Answer        string `json:"answer"`
+	Usage         Usage  `json:"usage"`         // this turn's own calls, advisor included
+	AdvisorUsage  Usage  `json:"advisorUsage"`  // the advisor's part of Usage
+	SubagentUsage Usage  `json:"subagentUsage"` // subagents started in this turn
+	// ByModel splits Usage by model: a turn can run on several (an advisor, or a switch half-way).
+	ByModel     map[string]Usage `json:"byModel"`
+	PeakContext int64            `json:"peakContext"`
+	Compacted   bool             `json:"compacted"`
+	Models      []string         `json:"models"`
 }
 
 type Subagent struct {
@@ -142,6 +153,7 @@ type SessionSummary struct {
 	Usage         Usage              `json:"usage"` // includes subagents
 	ByModel       map[string]Usage   `json:"byModel"`
 	SubagentUsage Usage              `json:"subagentUsage"`
+	AdvisorUsage  Usage              `json:"advisorUsage"` // advisor calls, subagents' included; part of Usage
 	PeakContext   int64              `json:"peakContext"`
 	ReportedCost  *float64           `json:"reportedCost"`
 	AgentVersion  string             `json:"agentVersion"`

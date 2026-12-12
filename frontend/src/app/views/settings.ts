@@ -10,6 +10,7 @@ import { HlmLabelImports } from '@spartan-ng/helm/label';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { InsightService, PricingService, SourceService, ad, core, ins, m, pr } from '../lib/api';
 import { AGENTS, errText, fmtUSD } from '../lib/format';
+import { PageImports } from '../lib/page';
 import { AppState } from '../lib/state';
 import { AgentTag, TONE } from './shared';
 
@@ -21,7 +22,7 @@ const SYSTEM = 'system';
   selector: 'cz-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    SnCommandBarImports,
+    PageImports, SnCommandBarImports,
     SnSettingsImports,
     SnNumberBox,
     SnModalSheet,
@@ -38,14 +39,18 @@ const SYSTEM = 'system';
   ],
   host: { class: 'flex min-h-0 flex-col' },
   template: `
-    <sn-command-bar title="Sources & settings" titlePosition="start" class="border-b">
-      @if (msg()) {
-        <span snCommandBarEnd role="status" class="pe-2 text-xs" [class.text-[var(--crit-text)]]="msgErr()" [class.text-muted-foreground]="!msgErr()">{{ msg() }}</span>
-      }
+    <cz-page-title title="Sources & settings" />
+    <ng-template snPageCommands>
       <button snCommand label="Rescan" icon="lucideRefreshCw" [priority]="1" (click)="rescan()"></button>
       <button snCommand label="Detect automatically" icon="lucideFolderSearch" [priority]="0" (click)="detect()"></button>
       <button snCommand label="Add source" icon="lucidePlus" variant="accent" [priority]="2" (click)="openAdd()"></button>
-    </sn-command-bar>
+    </ng-template>
+
+    <ng-template czPageEnd>
+      @if (msg()) {
+        <span role="status" class="pe-2 text-xs" [class.text-[var(--crit-text)]]="msgErr()" [class.text-muted-foreground]="!msgErr()">{{ msg() }}</span>
+      }
+    </ng-template>
 
     <div class="grid min-h-0 flex-1 auto-rows-max content-start gap-5 overflow-auto px-7 pt-4 pb-10 scroll-thin">
       <section hlmCard data-size="sm" class="content-start gap-2.5 px-4">
@@ -264,6 +269,7 @@ export class Settings {
     { key: 'heavyPct', label: 'CPU-heavy', unit: '% of the turn', step: 1 },
     { key: 'cacheChurn', label: 'Cache churn', unit: 'write ÷ read', step: 0.1 },
     { key: 'subagentPct', label: 'Expensive subagents', unit: '% of session', step: 1 },
+    { key: 'advisorPct', label: 'Expensive advisor', unit: '% of session', step: 1 },
     { key: 'subagentFanout', label: 'Subagent fan-out', unit: 'per turn', step: 1 },
     { key: 'smallOutput', label: 'Small output', unit: 'tokens (model choice)', step: 10 },
     { key: 'failureStreak', label: 'Failures in a row', unit: 'same tool', step: 1 },

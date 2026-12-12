@@ -7,6 +7,7 @@ import { BarDatum, StackedBars } from '../charts/stacked-bars';
 import { LineChart, LinePoint } from '../charts/line-chart';
 import { InsightService, core } from '../lib/api';
 import { errText, fmtDay, fmtUSD } from '../lib/format';
+import { PageImports } from '../lib/page';
 import { AppState } from '../lib/state';
 import { Kpi, Segmented, TONE } from './shared';
 
@@ -22,21 +23,20 @@ const TREND: Record<string, { label: string; tone: string; text: string }> = {
 @Component({
   selector: 'cz-trends',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SnCommandBarImports, SnStatusPage, HlmBadgeImports, HlmCardImports, HlmTableImports, StackedBars, LineChart, Kpi, Segmented],
+  imports: [PageImports, SnCommandBarImports, SnStatusPage, HlmBadgeImports, HlmCardImports, HlmTableImports, StackedBars, LineChart, Kpi, Segmented],
   host: { class: 'flex min-h-0 flex-col' },
   template: `
-    <sn-command-bar [title]="'Insight trends · ' + (t()?.title ?? '')" titlePosition="start" collapse="none" class="border-b">
-      <span snCommandBarEnd class="flex items-center gap-2 pe-2">
-        <cz-segmented label="Scope" [options]="scopes" [(value)]="scope" />
-        <cz-segmented label="Weeks" [options]="ranges" [(value)]="weeks" />
-      </span>
-    </sn-command-bar>
+    <cz-page-title [title]="'Insight trends · ' + (t()?.title ?? '')" />
+    <ng-template czPageEnd>
+      <cz-segmented label="Scope" [options]="scopes" [(value)]="scope" />
+      <cz-segmented label="Weeks" [options]="ranges" [(value)]="weeks" />
+    </ng-template>
     <div class="grid min-h-0 flex-1 auto-rows-max content-start gap-4 overflow-auto px-6 pt-4 pb-10 scroll-thin">
     @if (err()) {
       <sn-status-page icon="lucideTriangleAlert" title="Trends failed" [description]="err()!" />
     } @else if (t(); as t) {
       @if (!sessions()) {
-        <sn-status-page icon="lucideTrendingDown" title="No sessions in these weeks" description="Pick more weeks, a wider scope, or clear the title-bar filters." />
+        <sn-status-page icon="lucideTrendingDown" title="No sessions in these weeks" description="Pick more weeks, a wider scope, or clear the filters." />
       } @else {
         <div class="grid grid-cols-4 gap-2.5">
           <cz-kpi label="Sessions" [value]="'' + sessions()" [hint]="weeks() + ' weeks'" />
@@ -103,11 +103,11 @@ export class Trends {
     { id: 26, label: '26 weeks' },
   ];
   protected readonly scopes = [
+    { id: 'source' as const, label: 'All projects' },
     { id: 'project' as const, label: 'This project' },
-    { id: 'source' as const, label: 'Whole source' },
   ];
   readonly weeks = signal(12);
-  readonly scope = signal<'project' | 'source'>('source');
+  readonly scope = this.state.reach;
   readonly t = signal<core.TrendReport | null>(null);
   readonly err = signal<string | null>(null);
 

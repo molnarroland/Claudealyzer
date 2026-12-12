@@ -23,6 +23,7 @@ type Thresholds struct {
 	HeavyPct       float64 `json:"heavyPct"`       // heavy command share of a turn
 	CacheChurn     float64 `json:"cacheChurn"`     // cache write / read
 	SubagentPct    float64 `json:"subagentPct"`    // subagent share of session cost
+	AdvisorPct     float64 `json:"advisorPct"`     // advisor share of session cost
 	SubagentFanout int     `json:"subagentFanout"` // subagents in one turn
 	SmallOutput    int64   `json:"smallOutput"`    // output tokens considered "small"
 	SmallOutputPct float64 `json:"smallOutputPct"` // share of small calls on large models
@@ -33,7 +34,7 @@ func DefaultThresholds() Thresholds {
 	return Thresholds{
 		ContextTokens: 150000, LongTurns: 40, LongCacheRead: 20_000_000,
 		FilesSession: 80, RereadPct: 25, FilesStep: 30, ToolOutput: 20000,
-		SlowRunSec: 120, HeavyPct: 50, CacheChurn: 0.3, SubagentPct: 30, SubagentFanout: 4,
+		SlowRunSec: 120, HeavyPct: 50, CacheChurn: 0.3, SubagentPct: 30, AdvisorPct: 40, SubagentFanout: 4,
 		SmallOutput: 300, SmallOutputPct: 50, FailureStreak: 3,
 	}
 }
@@ -276,6 +277,12 @@ func Session(s *model.Session, th Thresholds) []Finding {
 			Text: fmt.Sprintf("Subagents account for %.0f%% of session cost (%d subagents).", s.SubagentUsage.CostUSD/u.CostUSD*100, len(s.Subagents)),
 			Fix:  "Write a tight brief and choose a smaller model for simple agents."})
 	}
+	// Advisor.
+	if ad := s.AdvisorUsage; u.CostUSD > 0 && ad.CostUSD/u.CostUSD*100 > th.AdvisorPct {
+		out = append(out, Finding{Rule: "advisor", Severity: "medium", Title: "Expensive advisor", Turn: -1, ImpactUSD: ad.CostUSD * 0.3,
+			Text: fmt.Sprintf("The advisor accounts for %.0f%% of session cost: %d calls, each sent %s tokens on average.", ad.CostUSD/u.CostUSD*100, ad.Calls, fmtT(ad.Context()/int64(ad.Calls))),
+			Fix:  "Ask for advice early, while the conversation is short, or compact first. It is re-sent in full every time."})
+	}
 	// Model choice.
 	var large, small int
 	var smallCost float64
@@ -284,7 +291,7 @@ func Session(s *model.Session, th Thresholds) []Finding {
 		all = append(all, a.Calls...)
 	}
 	for _, c := range all {
-		if !isLarge(c.Model) {
+		if c.Role == model.RoleAdvisor || !isLarge(c.Model) {
 			continue
 		}
 		large++
@@ -425,6 +432,7 @@ var RuleTitles = map[string]string{
 	"cpu":          "CPU-heavy commands",
 	"fanout":       "Subagent fan-out",
 	"subagents":    "Expensive subagents",
+	"advisor":      "Expensive advisor",
 	"model":        "Large model on small steps",
 	"cache":        "Cache churn",
 	"reported":     "Estimate differs from the agent's total",

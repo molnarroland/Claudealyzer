@@ -1,35 +1,28 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { SnCommandBarImports, SnNumberBox, SnStatusPage } from '@spartan-native/desktop-ui';
+import { SnNumberBox, SnStatusPage } from '@spartan-native/desktop-ui';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
-import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { LineChart, LinePoint } from '../charts/line-chart';
 import { UsageService, core } from '../lib/api';
 import { AGENT_PRODUCT, TOKEN_TYPES, errText, fmtDay, fmtT, fmtUSD } from '../lib/format';
+import { PageImports } from '../lib/page';
 import { AppState } from '../lib/state';
-import { AgentTag, Kpi } from './shared';
+import { Kpi, SessionMeta } from './shared';
 
 const COLOR: Record<string, string> = Object.fromEntries(TOKEN_TYPES.map((t) => [t.key, t.color]));
 
 @Component({
   selector: 'cz-costs',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SnCommandBarImports, SnNumberBox, SnStatusPage, HlmAlertImports, HlmButtonImports, HlmBadgeImports, HlmCardImports, HlmTableImports, LineChart, Kpi, AgentTag],
+  imports: [PageImports, SnNumberBox, SnStatusPage, HlmAlertImports, HlmButtonImports, HlmCardImports, HlmTableImports, LineChart, Kpi, SessionMeta],
   host: { class: 'flex min-h-0 flex-col' },
   template: `
-    <sn-command-bar [title]="r() ? 'What did “' + r()!.title + '” really cost?' : 'Cost explained'" titlePosition="start" class="border-b">
-      @if (r(); as r) {
-        <span snCommandBarEnd class="flex items-center gap-1.5 pe-2">
-          <cz-agent [agent]="r.agent" /><span hlmBadge variant="secondary">{{ r.sourceName }} · {{ r.effective.label }}</span>
-        </span>
-      }
-      <button snCommand label="Back to chat" icon="lucideArrowLeft" [priority]="2" (click)="state.go('history')"></button>
-      <button snCommand label="Session analysis" icon="lucideChartColumn" [priority]="1" [disabled]="!state.current()" (click)="state.go('analysis')"></button>
-    </sn-command-bar>
+    <cz-page-title [title]="r()?.title ?? 'Cost explained'" />
     <div class="grid min-h-0 flex-1 auto-rows-max content-start gap-4 overflow-auto px-6 pt-4 pb-10 scroll-thin">
     @if (r(); as r) {
+      <cz-session-meta />
       @if (r.effective.kind === 'unset') {
         <div hlmAlert class="sn-tone-accent flex items-center justify-between gap-3">
           <p hlmAlertDescription class="m-0"><b>Billing isn't set for {{ r.sourceName }}.</b> Tell the app whether it uses an API key, a subscription or a free tier to see what this cost you.</p>
@@ -77,6 +70,9 @@ const COLOR: Record<string, string> = Object.fromEntries(TOKEN_TYPES.map((t) => 
               <li><b>Cache writes cost extra.</b> New context is written to cache at \${{ r.rate.cacheWrite1h }}/M for a 1-hour lifetime (what Claude Code mostly uses) or \${{ r.rate.cacheWrite5m }}/M for 5 minutes.</li>
             }
             <li><b>Output is the most expensive token</b>, at \${{ r.rate.output }}/M, and it includes thinking.</li>
+            @if (r.advisor.calls) {
+              <li><b>An advisor was asked {{ r.advisor.calls }} time{{ r.advisor.calls === 1 ? '' : 's' }}</b>, for {{ fmtUSD(r.advisor.costUSD) }} of this total. A second model reads the whole conversation ({{ fmtT(r.advisor.input + r.advisor.cacheRead + r.advisor.cacheWrite5m + r.advisor.cacheWrite1h) }} tokens, {{ r.advisor.cacheRead ? 'partly from cache' : 'none of it from cache' }}) at its own price.</li>
+            }
             <li><b>So the biggest lever is context size × number of steps</b>, not the length of your prompt. See <button hlmBtn variant="link" class="h-auto p-0 text-[13px]" (click)="state.go('analysis')">Session analysis</button> for what drove them.</li>
           </ol>
           @if (r.reported != null) {
@@ -137,9 +133,7 @@ const COLOR: Record<string, string> = Object.fromEntries(TOKEN_TYPES.map((t) => 
     } @else if (state.current()) {
       <p class="text-sm text-muted-foreground">Loading…</p>
     } @else {
-      <sn-status-page icon="lucideCircleDollarSign" title="No session open" description="Open a session in History to see what it really cost you.">
-        <button hlmBtn variant="outline" (click)="state.go('history')">Go to History</button>
-      </sn-status-page>
+      <sn-status-page icon="lucideCircleDollarSign" title="No session open" description="Pick a session from a project in the sidebar to see what it really cost you." />
     }
     </div>
   `,

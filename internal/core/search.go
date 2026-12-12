@@ -114,7 +114,7 @@ func buildDoc(s *model.Session) *searchDoc {
 				} else {
 					add("file", st.Title, ti, st.StartedAt, st.ID)
 				}
-			case model.StepSearch, model.StepTool, model.StepAgent:
+			case model.StepSearch, model.StepTool, model.StepAgent, model.StepAdvisor:
 				add("tool", st.Title, ti, st.StartedAt, st.ID)
 			}
 		}

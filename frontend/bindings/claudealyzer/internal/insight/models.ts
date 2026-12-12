@@ -78,6 +78,11 @@ export interface Thresholds {
     "subagentPct": number;
 
     /**
+     * advisor share of session cost
+     */
+    "advisorPct": number;
+
+    /**
      * subagents in one turn
      */
     "subagentFanout": number;

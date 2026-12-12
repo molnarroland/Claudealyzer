@@ -7,6 +7,7 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmSwitchImports } from '@spartan-ng/helm/switch';
 import { BudgetService, NotifyService, SourceService, core } from '../lib/api';
 import { AGENTS, errText, fmtDay, fmtUSD, fmtWhen } from '../lib/format';
+import { PageImports } from '../lib/page';
 import { AppState } from '../lib/state';
 import { AgentTag, TONE } from './shared';
 
@@ -48,14 +49,15 @@ export class Meter {
   selector: 'cz-budgets',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    SnCommandBarImports, SnModalSheet, SnNumberBox, SnSettingsImports, SnStatusPage, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmInputImports,
+    PageImports, SnCommandBarImports, SnModalSheet, SnNumberBox, SnSettingsImports, SnStatusPage, HlmBadgeImports, HlmButtonImports, HlmCardImports, HlmInputImports,
     HlmSwitchImports, AgentTag, Meter,
   ],
   host: { class: 'flex min-h-0 flex-col' },
   template: `
-    <sn-command-bar title="Budgets & limits" titlePosition="start" class="border-b">
+    <cz-page-title title="Budgets & limits" />
+    <ng-template snPageCommands>
       <button snCommand label="Add budget" icon="lucidePlus" variant="accent" [priority]="2" (click)="edit(null)"></button>
-    </sn-command-bar>
+    </ng-template>
     <div class="grid min-h-0 flex-1 auto-rows-max content-start gap-5 overflow-auto px-7 pt-4 pb-10 scroll-thin">
       <section hlmCard data-size="sm" class="content-start gap-3 px-4">
         <div class="flex items-center justify-between"><h3 class="m-0 text-[13.5px] font-semibold">Budgets</h3>

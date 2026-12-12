@@ -75,6 +75,66 @@ type usage struct {
 		M5 int64 `json:"ephemeral_5m_input_tokens"`
 		H1 int64 `json:"ephemeral_1h_input_tokens"`
 	} `json:"cache_creation"`
+	// The requests behind one response. An advisor runs inside the response, on its own model, and
+	// is billed on top: the fields above leave it out and add up the main model's requests.
+	Iterations []iteration `json:"iterations"`
+}
+
+type iteration struct {
+	Type  string `json:"type"` // "message" or "advisor_message"
+	Model string `json:"model"`
+	usage
+}
+
+// advised reports whether an advisor ran inside the response.
+func (u usage) advised() bool {
+	for _, it := range u.Iterations {
+		if it.Type == "advisor_message" {
+			return true
+		}
+	}
+	return false
+}
+
+// response is one API response (one message id, written over several lines).
+type response struct {
+	turn     int
+	model    string
+	advisor  string // the session's configured advisor model
+	ts       int64
+	u        usage
+	advisors []string // tool ids of its advisor requests, in order
+}
+
+// record adds the response's requests to the turn it belongs to. One with an advisor is split, so
+// the advisor gets its own model's price and the re-sent context isn't counted twice in the peak.
+func (c *response) record(b *adapters.Builder) {
+	if !c.u.advised() {
+		b.AddCallAt(c.turn, c.model, c.ts, c.u.toModel())
+		return
+	}
+	thinking := c.u.OutputDetails.Thinking // only given for the whole response
+	asked := 0
+	for _, it := range c.u.Iterations {
+		u := it.usage.toModel()
+		if it.Type == "advisor_message" {
+			m, tool := it.Model, ""
+			if m == "" {
+				m = c.advisor
+			}
+			if asked < len(c.advisors) {
+				tool = c.advisors[asked]
+			}
+			asked++
+			b.AddAdvisorCall(c.turn, tool, m, c.ts, u)
+			continue
+		}
+		if u.Reasoning == 0 {
+			u.Reasoning = min(thinking, u.Output)
+			thinking -= u.Reasoning
+		}
+		b.AddCallAt(c.turn, c.model, c.ts, u)
+	}
 }
 
 func (u usage) toModel() model.Usage {
@@ -111,6 +171,7 @@ type record struct {
 	DurationMs       int64           `json:"durationMs"`
 	Content          json.RawMessage `json:"content"`
 	AgentID          string          `json:"agentId"`
+	AdvisorModel     string          `json:"advisorModel"`
 }
 
 type block struct {
@@ -167,14 +228,8 @@ func parseFile(path string) (*parsed, error) {
 	defer f.Close()
 	p := &parsed{b: adapters.NewBuilder(), agentLinks: map[string]string{}}
 	b := p.b
-	type pending struct {
-		turn  int
-		model string
-		ts    int64
-		u     model.Usage
-	}
 	callOrder := []string{}
-	calls := map[string]*pending{}
+	calls := map[string]*response{}
 	turnEnd := map[int]int64{}
 
 	err = adapters.Lines(f, func(line []byte) {
@@ -232,24 +287,25 @@ func parseFile(path string) (*parsed, error) {
 				return
 			}
 			m := r.Message
+			var resp *response
 			if m.Usage != nil && m.Model != "<synthetic>" {
 				key := m.ID
 				if key == "" {
 					key = fmt.Sprintf("line-%d", len(callOrder))
 				}
 				if c, ok := calls[key]; ok {
-					u := m.Usage.toModel()
 					// Later lines of the same response carry the final counts.
-					if u.Output >= c.u.Output {
-						c.u = u
+					if m.Usage.OutputTokens >= c.u.OutputTokens {
+						c.u = *m.Usage
 					}
 				} else {
 					if !b.HasTurn() {
 						b.StartTurn("(session start)", ts)
 					}
-					calls[key] = &pending{turn: len(b.Turns) - 1, model: m.Model, ts: ts, u: m.Usage.toModel()}
+					calls[key] = &response{turn: len(b.Turns) - 1, model: m.Model, advisor: r.AdvisorModel, ts: ts, u: *m.Usage}
 					callOrder = append(callOrder, key)
 				}
+				resp = calls[key]
 			}
 			var blocks []block
 			if json.Unmarshal(m.Content, &blocks) != nil {
@@ -283,7 +339,18 @@ func parseFile(path string) (*parsed, error) {
 							s.Input, _ = adapters.Cut(c, adapters.MaxInput)
 						}
 					}
+					if s.Kind == model.StepAdvisor {
+						s.Input, s.Model = "", r.AdvisorModel // it takes no input: the whole conversation is sent
+						if resp != nil {
+							resp.advisors = append(resp.advisors, bl.ID)
+						}
+					}
 					b.AddStep(s, bl.ID)
+				case "advisor_tool_result":
+					advice, failed := advisorText(bl.Content)
+					if st := b.Result(bl.ToolUseID, advice, failed, ts); st != nil && advice == encryptedAdvice {
+						st.ResultTokens = 0
+					}
 				}
 			}
 		}
@@ -292,8 +359,7 @@ func parseFile(path string) (*parsed, error) {
 		return nil, err
 	}
 	for _, k := range callOrder {
-		c := calls[k]
-		b.AddCallAt(c.turn, c.model, c.ts, c.u)
+		calls[k].record(b)
 	}
 	b.Finish(func(i int) int64 { return turnEnd[i] })
 	return p, nil
@@ -418,6 +484,27 @@ func contentText(raw json.RawMessage) string {
 		}
 	}
 	return strings.Join(out, "\n")
+}
+
+const encryptedAdvice = "(The advice is stored encrypted, so it can't be shown.)"
+
+// advisorText reads an advisor's answer: plain text, an encrypted blob, or an error.
+func advisorText(raw json.RawMessage) (text string, failed bool) {
+	var c struct {
+		Type      string `json:"type"`
+		Text      string `json:"text"`
+		ErrorCode string `json:"error_code"`
+	}
+	if json.Unmarshal(raw, &c) != nil {
+		return contentText(raw), false
+	}
+	switch {
+	case c.ErrorCode != "":
+		return "The advisor failed: " + c.ErrorCode, true
+	case c.Type == "advisor_redacted_result":
+		return encryptedAdvice, false
+	}
+	return c.Text, false
 }
 
 func firstGroup(re *regexp.Regexp, s string) string {

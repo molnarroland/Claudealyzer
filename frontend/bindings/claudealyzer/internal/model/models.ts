@@ -50,6 +50,11 @@ export interface Session {
     "usage": Usage;
     "byModel": { [_ in string]?: Usage } | null;
     "subagentUsage": Usage;
+
+    /**
+     * advisor calls, subagents' included; part of Usage
+     */
+    "advisorUsage": Usage;
     "peakContext": number;
     "reportedCost": number | null;
     "agentVersion": string;
@@ -118,6 +123,12 @@ export interface Step {
      */
     "category": string;
     "files": string[] | null;
+
+    /**
+     * Advisor steps: the model that was asked, and what asking it used (nil when the transcript has no usage for it).
+     */
+    "model": string;
+    "usage": Usage | null;
 }
 
 export enum StepKind {
@@ -133,6 +144,7 @@ export enum StepKind {
     StepEdit = "edit",
     StepSearch = "search",
     StepAgent = "agent",
+    StepAdvisor = "advisor",
     StepTool = "tool",
     StepSystem = "system",
 };
@@ -159,14 +171,24 @@ export interface Turn {
     "answer": string;
 
     /**
-     * this turn's own calls
+     * this turn's own calls, advisor included
      */
     "usage": Usage;
+
+    /**
+     * the advisor's part of Usage
+     */
+    "advisorUsage": Usage;
 
     /**
      * subagents started in this turn
      */
     "subagentUsage": Usage;
+
+    /**
+     * ByModel splits Usage by model: a turn can run on several (an advisor, or a switch half-way).
+     */
+    "byModel": { [_ in string]?: Usage } | null;
     "peakContext": number;
     "compacted": boolean;
     "models": string[] | null;

@@ -9,7 +9,7 @@ import (
 
 // Finalize fills the session summary from turns, calls and subagents.
 func Finalize(s *model.Session) {
-	var own, sub model.Usage
+	var own, sub, advisor model.Usage
 	models := map[string]int64{}
 	byModel := map[string]model.Usage{}
 	daily := map[string]float64{}
@@ -17,8 +17,16 @@ func Finalize(s *model.Session) {
 	hourly := map[int64]float64{}
 	addCalls := func(calls []model.Call) {
 		for _, c := range calls {
+			if c.Role == model.RoleAdvisor {
+				advisor.Add(c.Usage)
+			}
 			if c.Model != "" && c.Model != "<synthetic>" {
-				models[c.Model] += c.Usage.Total()
+				// The main model is the one that did the work: an advisor is listed, but never wins.
+				weight := c.Usage.Total()
+				if c.Role == model.RoleAdvisor {
+					weight = 0
+				}
+				models[c.Model] += weight
 				u := byModel[c.Model]
 				u.Add(c.Usage)
 				byModel[c.Model] = u
@@ -42,12 +50,14 @@ func Finalize(s *model.Session) {
 		a.Usage = model.Usage{}
 		for _, c := range a.Calls {
 			a.Usage.Add(c.Usage)
-			if c.Usage.Context() > a.PeakContext {
+			if c.Role != model.RoleAdvisor && c.Usage.Context() > a.PeakContext {
 				a.PeakContext = c.Usage.Context()
 			}
 		}
-		if a.Model == "" && len(a.Calls) > 0 {
-			a.Model = a.Calls[len(a.Calls)-1].Model
+		for i := len(a.Calls) - 1; i >= 0 && a.Model == ""; i-- {
+			if a.Calls[i].Role != model.RoleAdvisor {
+				a.Model = a.Calls[i].Model
+			}
 		}
 		a.TurnCount = len(a.Turns)
 		sub.Add(a.Usage)
@@ -60,6 +70,7 @@ func Finalize(s *model.Session) {
 	total.Add(sub)
 	s.Usage = total
 	s.SubagentUsage = sub
+	s.AdvisorUsage = advisor
 	s.SubagentCount = len(s.Subagents)
 	s.TurnCount = len(s.Turns)
 	for _, t := range s.Turns {
@@ -84,7 +95,12 @@ func Finalize(s *model.Session) {
 	for m, t := range models {
 		ms = append(ms, mt{m, t})
 	}
-	sort.Slice(ms, func(i, j int) bool { return ms[i].t > ms[j].t })
+	sort.Slice(ms, func(i, j int) bool {
+		if ms[i].t != ms[j].t {
+			return ms[i].t > ms[j].t
+		}
+		return ms[i].m < ms[j].m
+	})
 	for _, x := range ms {
 		s.Models = append(s.Models, x.m)
 	}

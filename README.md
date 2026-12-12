@@ -62,13 +62,17 @@ You can add more folders (e.g. a copied profile or a second machine's backup) at
 
 ## Features
 
-### History — browse every session like a chat
+### Chat — read every session like a conversation
 
 
-- **Projects → sessions → conversation** in a three-pane layout.
+- The **sidebar** holds search, the views across all projects (Overview, Calendar, Compare, Insight trends, Budgets), and
+  your projects. Click a project for its dashboard, or a session to open it; **Chat**, **Analysis** and **Cost** switch in
+  the toolbar. The sidebar and the usage panel can be resized or hidden.
 - Each turn shows your prompt, the agent's answer, and the **steps in between** collapsed into a
   readable list: thinking, shell commands, file reads/edits, web calls, MCP tools and subagents.
 - **Subagents** open inline with their own steps, usage and cost.
+- **Advisor calls** (Claude Code asking a second model for advice in the middle of a prompt) are shown as steps with the
+  advisor's model, tokens and cost. A prompt that ran on more than one model lists them, and the panel splits its cost per model.
 - **Usage & insights panel** on the right, scoped to the whole session, a selected turn, or a subagent:
   tokens by type, list price, your cost, and the findings that apply.
 - Copy session ID, jump to analysis or the cost breakdown from any session.
@@ -79,12 +83,12 @@ You can add more folders (e.g. a copied profile or a second machine's backup) at
 - Every word must match (case-insensitive); `"quoted phrases"` match as a whole. Narrow it to prompts, answers,
   commands, files or tools, or to the selected project.
 - Results are grouped by session; a hit opens the session at its turn, or the step sheet of that command.
-- Open it with <kbd>⌘/Ctrl</kbd> <kbd>K</kbd>, the search button in the title bar, or by pressing Enter in the sidebar's
-  project filter.
+- Open it with <kbd>⌘/Ctrl</kbd> <kbd>K</kbd>, or by pressing Enter in the sidebar's search field, which also
+  filters the projects.
 
 ### Filters — by model and date
 
-- A **model** and a **date range** filter in the title bar (any time, today, last 7 or 30 days, this or last month,
+- A **model** and a **date range** filter in the filter bar, next to source and agent (any time, today, last 7 or 30 days, this or last month,
   or custom dates) narrow the project tree, Overview, the dashboards, Compare, Trends and Search together.
 
 ### Step detail — what one tool call really did
@@ -106,7 +110,7 @@ You can add more folders (e.g. a copied profile or a second machine's backup) at
 
 
 - Daily list price per agent for the last 7 days, 30 days or all time.
-- Sortable session table with finding badges, filtered to one project or the whole source.
+- Sortable session table with finding badges, for all projects or only the selected one.
 
 ### Project dashboard — one project at a glance
 
@@ -143,7 +147,7 @@ You can add more folders (e.g. a copied profile or a second machine's backup) at
 - A session as **Markdown** (prompts, answers and steps, subagents included) or **JSON** (the parsed session with every call),
   or copy the transcript as Markdown.
 - Sessions as **CSV** (one row each, with tokens by type, list price and your cost) and daily usage as **CSV** (a month, or every active day).
-- From the File menu, the title bar, Overview, Calendar, the Project dashboard and the sidebar's context menus.
+- From the File menu, the toolbar, Overview, Calendar, the Project dashboard and the sidebar's context menus.
 
 ### Calendar — your usage by day
 
@@ -175,6 +179,7 @@ and an estimated dollar impact, so the most expensive problems come first.
 | Repeated command | The same command run again and again |
 | CPU-heavy commands | Commands that keep the machine busy |
 | Subagent fan-out, expensive subagents | Subagents that cost more than they return |
+| Expensive advisor | Sessions where advisor calls make up a large share of the cost |
 | Large model on small steps | Expensive models used for trivial turns |
 | Cache churn / cache healthy | Cache writes that are not reused (or confirmation that they are) |
 | Estimate differs from Claude Code's total | Where Claude Code's own `cost-state` total disagrees with the estimate |
@@ -201,7 +206,7 @@ another look (Windows 11/10, macOS 26/13–15, GNOME, KDE Plasma, ChromeOS) or f
 
 | Shortcut | Action |
 |---|---|
-| <kbd>⌘/Ctrl</kbd> <kbd>1</kbd>…<kbd>9</kbd> | History, Session analysis, Cost explained, Overview, Calendar, Project dashboard, Compare, Insight trends, Budgets & limits |
+| <kbd>⌘/Ctrl</kbd> <kbd>1</kbd>…<kbd>9</kbd> | Chat, Session analysis, Cost explained, Overview, Calendar, Project dashboard, Compare, Insight trends, Budgets & limits |
 | <kbd>⌘/Ctrl</kbd> <kbd>K</kbd> | Search transcripts |
 | <kbd>⌘/Ctrl</kbd> <kbd>E</kbd> | Export the open session as Markdown |
 | <kbd>⌘/Ctrl</kbd> <kbd>⇧</kbd> <kbd>E</kbd> | Export sessions as CSV |
@@ -209,11 +214,15 @@ another look (Windows 11/10, macOS 26/13–15, GNOME, KDE Plasma, ChromeOS) or f
 | <kbd>⌘/Ctrl</kbd> <kbd>⇧</kbd> <kbd>N</kbd> | Add source |
 | <kbd>⌘/Ctrl</kbd> <kbd>⇧</kbd> <kbd>R</kbd> | Rescan sources |
 | <kbd>⌘/Ctrl</kbd> <kbd>⌥/Alt</kbd> <kbd>I</kbd> | Toggle the usage & insights panel |
+| <kbd>⌘/Ctrl</kbd> <kbd>⌥/Alt</kbd> <kbd>S</kbd> | Toggle the sidebar |
+| <kbd>⌘/Ctrl</kbd> <kbd>⌥/Alt</kbd> <kbd>F</kbd> | Toggle the filter bar |
 
 ## How the numbers are calculated
 
 - **Each API response is counted once** (Claude: by `message.id`; Codex: by `response_id`; Gemini: by message id),
   even if it appears several times in a transcript.
+- **Advisor calls** are recorded inside the response that asked for them, and Claude Code leaves them out of that response's
+  token totals. They are counted as calls of their own, at the advisor model's rates, and don't count towards peak context.
 - **OpenCode** reports cache reads and writes separately from input; each step (`step-finish`) counts as one call, and
   OpenCode's own cost total is shown next to the estimate. Child sessions started by the task tool become subagents.
 - **Usage is normalised** to: uncached input, cache write (5 min / 1 h), cache read, and output (including thinking).

@@ -96,12 +96,13 @@ def w(path, recs):
 
 
 # ---------------- Claude Code ----------------
-def claude_session(proj, start, model, n_turns, heavy=False):
+def claude_session(proj, start, model, n_turns, heavy=False, advisor=None):
     meta = PROJECTS[proj]
     cwd = f"{USER_HOME}/code/{proj}"
     sid = str(uuid.UUID(int=rnd.getrandbits(128)))
     pdir = os.path.join(HOME, ".claude", "projects", cwd.replace("/", "-"))
     recs, t = [], start
+    adv_rnd = random.Random(sid)  # its own numbers, so advisors don't shift the rest of the demo data
     ctx = rnd.randint(18000, 26000)
     mid = 0
     base = {"cwd": cwd, "version": "2.4.12", "gitBranch": rnd.choice(["main", "feature/" + proj.split("-")[0]])}
@@ -127,10 +128,38 @@ def claude_session(proj, start, model, n_turns, heavy=False):
             r["toolUseResult"] = extra
         return r
 
+    def advise():
+        """One response with an advisor inside: the model asks, a second model reads everything and answers."""
+        nonlocal t
+        state = rnd.getstate()
+        ask = call([{"type": "server_tool_use", "id": f"srvtoolu_{sid[:8]}_{mid + 1}", "name": "advisor", "input": {}}], 60, write=600)
+        rnd.setstate(state)
+        m1 = ask["message"]["usage"]
+        sent = ctx + 400
+        write = 900
+        m2 = {**m1, "cache_read_input_tokens": ctx, "cache_creation_input_tokens": write, "output_tokens": 700,
+              "cache_creation": {"ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": write}}
+        adv = {"type": "advisor_message", "model": advisor, "input_tokens": sent, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0,
+               "output_tokens": adv_rnd.randint(1200, 3800)}
+        # As in real transcripts: the totals add up the model's own requests and leave the advisor out.
+        total = {k: m1[k] + m2[k] for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")}
+        total["cache_creation"] = {"ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": total["cache_creation_input_tokens"]}
+        total["iterations"] = [{"type": "message", **m1}, adv, {"type": "message", **m2}]
+        ask["message"]["usage"] = total
+        ask["advisorModel"] = advisor
+        tid = ask["message"]["content"][0]["id"]
+        t += timedelta(seconds=adv_rnd.uniform(25, 90))
+        reply = {**ask, "message": {**ask["message"], "content": [{"type": "advisor_tool_result", "tool_use_id": tid,
+                 "content": {"type": "advisor_result", "text": "Reproduce it with a failing test first, then fix the rounding in one place instead of at every call site."}}]},
+                 "timestamp": iso(t)}
+        return [ask, reply]
+
     for ti, prompt in enumerate(prompts):
         t += timedelta(minutes=rnd.uniform(1, 12)) if ti else timedelta()
         recs.append({"type": "user", "message": {"role": "user", "content": prompt}, "timestamp": iso(t), **base})
         recs.append(call([{"type": "thinking", "thinking": rnd.choice(THINK)}], rnd.randint(80, 400)))
+        if advisor and ti % 2 == 0:
+            recs.extend(advise())
         files = rnd.sample(meta["files"], min(len(meta["files"]), rnd.randint(2, 5 if not heavy else 7)))
         for f in files:
             tid = f"tu_{uuid.UUID(int=rnd.getrandbits(128)).hex[:12]}"
@@ -268,7 +297,8 @@ for day in range(40, -1, -1):
         r = rnd.random()
         if r < 0.72:
             model = rnd.choices(["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"], [5, 3, 1])[0]
-            claude_session(proj, start, model, rnd.randint(1, 5), heavy=rnd.random() < 0.25)
+            claude_session(proj, start, model, rnd.randint(1, 5), heavy=rnd.random() < 0.25,
+                           advisor="claude-opus-5-5" if model == "claude-sonnet-5-5" else None)
         elif r < 0.88:
             codex_session(proj, start)
         else:
