@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/spartan-native/host-wails v0.0.0-20261117222719-5766c3f3df4d
 	github.com/wailsapp/wails/v3 v3.1.0
-	modernc.org/sqlite v1.62.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (

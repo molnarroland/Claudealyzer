@@ -87,7 +87,7 @@ const KIND_LABEL: Record<string, string> = {
                       [attr.role]="clickable(st) ? 'button' : null" [attr.tabindex]="clickable(st) ? 0 : null"
                       (click)="clickable(st) && state.openStep(st.id, i)" (keydown.enter)="clickable(st) && state.openStep(st.id, i)">
                       <span class="mono text-[11px] text-muted-foreground">{{ KIND_LABEL[st.kind] }}</span>
-                      <span class="truncate" [class.mono]="!prose(st)" [class.italic]="prose(st)" [class.text-muted-foreground]="prose(st)" [class.text-[var(--crit)]]="st.isError" [title]="st.title">{{ st.title }}</span>
+                      <span class="truncate" [class.mono]="!prose(st)" [class.italic]="prose(st)" [class.text-muted-foreground]="prose(st)" [class.text-[var(--crit-text)]]="st.isError" [title]="st.title">{{ st.title }}</span>
                       <span class="flex items-center gap-1.5 tabular text-[11.5px] text-muted-foreground">
                         @if (st.category) {
                           <span hlmBadge [class]="st.durationMs > 120000 ? TONE['high'] : st.durationMs > 30000 ? TONE['medium'] : ''" variant="outline">{{ st.category === 'heavy' ? 'CPU' : st.category }}</span>
@@ -364,7 +364,7 @@ export class Panel {
             <button hlmBtn size="sm" snDefaultAction (click)="state.sheetStep.set(null)">Close</button>
           </hlm-sheet-footer>
         } @else if (err()) {
-          <p class="p-4 text-sm text-[var(--crit)]">{{ err() }}</p>
+          <p class="p-4 text-sm text-[var(--crit-text)]">{{ err() }}</p>
         } @else {
           <p class="p-4 text-sm text-muted-foreground">Loading…</p>
         }

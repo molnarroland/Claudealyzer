@@ -195,7 +195,7 @@ export class Meter {
           <div class="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-2.5"><span>Alerts</span>
             <span class="flex items-center gap-2"><hlm-switch [checked]="d.notify" aria-label="Alert for this budget" (checkedChange)="patch({ notify: $event })" />
               <span class="text-xs text-muted-foreground">at the warning level and when it is used up</span></span></div>
-          @if (sheetErr()) { <p class="m-0 text-xs text-[var(--crit)]">{{ sheetErr() }}</p> }
+          @if (sheetErr()) { <p class="m-0 text-xs text-[var(--crit-text)]">{{ sheetErr() }}</p> }
         </div>
       }
       <button snSheetCancel hlmBtn variant="outline">Cancel</button>

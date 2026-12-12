@@ -133,7 +133,7 @@ function periodPreset(p: string): { aFrom: string; aTo: string; bFrom: string; b
                       <td hlmTd>{{ r.title }}</td>
                       <td hlmTd class="text-right tabular">{{ r.a }}</td>
                       <td hlmTd class="text-right tabular">{{ r.b }}</td>
-                      <td hlmTd class="text-right tabular">{{ fmtUSD(r.ia) }} → <span [class]="r.ib > r.ia * 1.1 ? 'text-[var(--crit)]' : r.ib < r.ia * 0.9 ? 'text-[var(--ok)]' : ''">{{ fmtUSD(r.ib) }}</span></td>
+                      <td hlmTd class="text-right tabular">{{ fmtUSD(r.ia) }} → <span [class]="r.ib > r.ia * 1.1 ? 'text-[var(--crit-text)]' : r.ib < r.ia * 0.9 ? 'text-[var(--ok)]' : ''">{{ fmtUSD(r.ib) }}</span></td>
                     </tr>
                   } @empty { <tr hlmTr><td hlmTd colspan="4" class="text-muted-foreground">No findings on either side.</td></tr> }
                 </tbody>
@@ -321,7 +321,7 @@ export class Compare {
     const worse = r.better === 'lower' ? r.b > r.a : r.b < r.a;
     const big = Math.abs(r.b / r.a - 1) >= 0.05;
     if (!big) return 'text-muted-foreground';
-    return worse ? 'text-[var(--crit)]' : 'text-[var(--ok)]';
+    return worse ? 'text-[var(--crit-text)]' : 'text-[var(--ok)]';
   }
 }
 

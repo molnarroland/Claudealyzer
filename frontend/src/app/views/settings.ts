@@ -40,7 +40,7 @@ const SYSTEM = 'system';
   template: `
     <sn-command-bar title="Sources & settings" titlePosition="start" class="border-b">
       @if (msg()) {
-        <span snCommandBarEnd role="status" class="pe-2 text-xs" [class.text-[var(--crit)]]="msgErr()" [class.text-muted-foreground]="!msgErr()">{{ msg() }}</span>
+        <span snCommandBarEnd role="status" class="pe-2 text-xs" [class.text-[var(--crit-text)]]="msgErr()" [class.text-muted-foreground]="!msgErr()">{{ msg() }}</span>
       }
       <button snCommand label="Rescan" icon="lucideRefreshCw" [priority]="1" (click)="rescan()"></button>
       <button snCommand label="Detect automatically" icon="lucideFolderSearch" [priority]="0" (click)="detect()"></button>
@@ -186,7 +186,7 @@ const SYSTEM = 'system';
           <div class="grid gap-0.5 rounded-lg border bg-muted px-3 py-2 text-[12.5px]"><b>{{ d.ok ? d.message : 'Nothing found' }}</b>
             <span class="text-muted-foreground">{{ d.ok ? 'Detected as ' + AGENTS[newAgent()] + '.' : d.message }}</span></div>
         }
-        @if (addErr()) { <p class="m-0 text-xs text-[var(--crit)]">{{ addErr() }}</p> }
+        @if (addErr()) { <p class="m-0 text-xs text-[var(--crit-text)]">{{ addErr() }}</p> }
       </div>
       <button snSheetCancel hlmBtn variant="outline">Cancel</button>
       <button snSheetPrimary hlmBtn [disabled]="!newDir()" (click)="add()">Add source</button>

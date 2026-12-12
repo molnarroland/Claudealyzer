@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Spartan Native updated to 0.2.2 (the Wails host adapter stays at 0.2.1, its latest version). Error text uses the new
+  danger text color, which is easier to read in dark mode.
+- Dependencies updated, including Angular 22.3, Spartan NG 1.11, ng-icons 36 and SQLite 1.64.
+
 ## [0.2.0] - 2026-11-22
 
 ### Added

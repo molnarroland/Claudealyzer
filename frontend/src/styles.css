@@ -30,6 +30,7 @@
   --warn: var(--sn-color-warning);
   --ok: var(--sn-color-success);
   --crit: var(--sn-color-danger);
+  --crit-text: var(--sn-color-danger-text);
 }
 :root.dark {
   --s1: #3987e5;
